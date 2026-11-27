@@ -9,6 +9,8 @@ lean_lib «SumcheckProtocol» where
 
 lean_lib «InteractiveProtocol» where
 
+lean_lib «IOPKnowledge» where
+
 @[default_target]
 lean_lib «LinearCodes» where
 
