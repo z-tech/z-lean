@@ -2,6 +2,7 @@ import IOPKnowledge.Contract
 import IOPKnowledge.Security
 import IOPKnowledge.Conditioning
 import IOPKnowledge.ClaimChain
+import IOPKnowledge.RoundReduction
 
 /-!
 # IOPKnowledge — a reusable round-by-round knowledge-soundness library for ideal IOPs
