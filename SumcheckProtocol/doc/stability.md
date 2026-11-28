@@ -39,8 +39,19 @@ Public names unlikely to change but locations / signatures may.
   ([`Src/MultilinearProver.lean`](../Src/MultilinearProver.lean) +
   [`Properties/MultilinearProver.lean`](../Properties/MultilinearProver.lean) +
   [`Properties/MultilinearProverBridge.lean`](../Properties/MultilinearProverBridge.lean)).
-  Bridge to the symbolic spec proven at **round 0**; the inductive
-  step over all `n` rounds (`multi_round_correctness`) is open.
+  `multi_round_correctness` (all rounds, all multilinear `p`) and
+  `fold_correctness` are proven unconditionally.
+- **Evaluation-form reference and space-efficient provers**
+  (ePrint 2024/524): reference spec `refTranscript`
+  ([`Src/EvalRef.lean`](../Src/EvalRef.lean)); LogSpaceSC
+  ([`Src/LogSpaceProver.lean`](../Src/LogSpaceProver.lean)) and BlendySC
+  ([`Src/BlendyProver.lean`](../Src/BlendyProver.lean)); proofs in
+  [`Properties/EvalRef/`](../Properties/EvalRef/). All three provers equal
+  `refTranscript` (`*_eq_refTranscript`, `*_causal`); the symbolic
+  guarantee follows from `refTranscript_toEvalTable`
+  (`Properties/EvalRef/Symbolic.lean`). Functional correctness only:
+  space/time bounds are not verified. See the experiment report
+  `EXPERIMENT.md` (repo root, not part of the library).
 - **MSB / LSB convention layer** ([`Src/Convention.lean`](../Src/Convention.lean)).
   Council direction: collapse to **MSB-only**; LSB wrappers will be
   removed.
@@ -68,18 +79,19 @@ docstring carefully.
 
 - `compute_correctness_table`
   ([`Properties/MultilinearProver.lean`](../Properties/MultilinearProver.lean#L153)) —
-  table-internal, doesn't bridge to `honestProverMessageEvalsAt`.
+  table-internal; the bridge to `honestProverMessageEvalsAt` is
+  `compute_correctness` (`Properties/MultilinearProverBridge.lean`).
 - `fold_msb_succ_lerp_form`
   ([`Properties/MultilinearProver.lean`](../Properties/MultilinearProver.lean#L194)) —
-  algebraic invariant only; full `fold_correctness` deferred pending
-  `eval_substRound0` (upstream CompPoly PR planned).
+  algebraic invariant only; the full statement is `fold_correctness`
+  ([`Properties/MultilinearProverBridge.lean`](../Properties/MultilinearProverBridge.lean)).
 - `multilinearProverEvalForm_length_and_head`
   ([`Properties/MultilinearProver.lean`](../Properties/MultilinearProver.lean#L224)) —
-  proves length + first round message only, NOT full transcript
-  equivalence.
+  length + first round message only; full transcript equivalence is
+  `multi_round_correctness`.
 - `eval_substRound0` / `eval_substRound0_multilinear`
-  ([`Src/SubstRound0.lean`](../Src/SubstRound0.lean#L80)) — parked
-  pending CompPoly upstream.
+  ([`Src/SubstRound0.lean`](../Src/SubstRound0.lean)) — proven; upstreaming
+  to CompPoly as `substAt` still pending.
 - Eval-form soundness lift
   ([`IP/InnerProductNative.lean`](../IP/InnerProductNative.lean#L288)) —
   native-side deferred.

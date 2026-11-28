@@ -22,12 +22,11 @@ variable {𝔽 : Type*} [CommRing 𝔽]
 def logSpaceMessage {j m n : ℕ} (f : Fin (2 ^ n) → 𝔽) (h : j + 1 + m = n) (r : Fin j → 𝔽) :
     𝔽 × 𝔽 :=
   lagSum r 1 (fun s a v =>
-    (s.1 + v * loopSum (2 ^ m) fun c => f (roundIdx h a 0 c),
-     s.2 + v * loopSum (2 ^ m) fun c => f (roundIdx h a 1 c)))
-    (0, 0)
+    s + v • (loopSum (2 ^ m) fun c => f (roundIdx h a 0 c), loopSum (2 ^ m) fun c => f (roundIdx h a 1 c)))
+    0
 
 /-- LogSpaceSC transcript. -/
 def logSpaceProver {n : ℕ} (f : Fin (2 ^ n) → 𝔽) (ch : Fin n → 𝔽) : List (𝔽 × 𝔽) :=
-  List.ofFn fun i => logSpaceMessage f (snoc_split_eq i) (prefixOf ch i)
+  List.ofFn fun i => logSpaceMessage f (round_split i) (prefixOf ch i)
 
 end SumcheckProtocol.EvalRef
