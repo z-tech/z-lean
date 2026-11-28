@@ -1,22 +1,40 @@
 import SumcheckProtocol
+import ProofComparison
 /-!
-Print the repo-local dependency closure of a set of root declarations.
+Print the dependency closure of a set of root declarations.
 
-Usage: `lake env lean scripts/proof_size/Closure.lean` (roots are read from the
-environment variable `ROOTS`, comma separated). Output lines:
+Usage: `ROOTS=a,b PREFIXES=SumcheckProtocol lake env lean scripts/proof_size/Closure.lean`.
 
-    DECL <name> <module> <startLine> <endLine>
+Traversal follows the constants of each declaration's type and value. Only
+declarations whose module starts with one of `PREFIXES` (default
+`SumcheckProtocol,ProofComparison`) are traversed; this loses nothing for
+repo-local code because no dependency (Mathlib, CompPoly) imports the repo.
+Output lines:
 
-Only declarations whose module starts with one of the prefixes in `PREFIXES`
-(default `SumcheckProtocol`) are reported/traversed. Auxiliary compiler
-declarations without a source range are traversed but not reported.
+    DECL <name> <module> <kind> <startLine> <endLine>
+    AUX  <name> <module> <kind> <parent> <parentModule> <parentKind> <startLine> <endLine>
+                                              -- no source range; `parent` owns its source
+    NOSRC <name> <module> <kind>              -- no range and no parent with a range
+
+`<kind>` is `thm`, `def`, `opaque`, `induct`, `ctor`, `rec`, `quot` or `axiom`.
+A declaration is `thm` if it is a theorem or its type is a `Prop`.
 -/
 open Lean Meta Elab Command
 
-partial def collect (env : Environment) (prefixes : List String)
-    (todo : List Name) (seen : NameSet) : NameSet := Id.run do
-  let mut todo := todo
-  let mut seen := seen
+def kindOf (ci : ConstantInfo) : MetaM String := do
+  match ci with
+  | .thmInfo _ => return "thm"
+  | .axiomInfo _ => return "axiom"
+  | .inductInfo _ => return "induct"
+  | .ctorInfo _ => return "ctor"
+  | .recInfo _ => return "rec"
+  | .quotInfo _ => return "quot"
+  | .opaqueInfo _ => return "opaque"
+  | .defnInfo _ => return (if ← isProp ci.type then "thm" else "def")
+
+def collect (env : Environment) (prefixes : List String) (roots : List Name) : NameSet := Id.run do
+  let mut todo := roots
+  let mut seen : NameSet := {}
   while !todo.isEmpty do
     let n := todo.head!
     todo := todo.tail!
@@ -34,20 +52,40 @@ partial def collect (env : Environment) (prefixes : List String)
       unless seen.contains c do todo := c :: todo
   return seen
 
+/-- Nearest prefix of `n` that has a declaration range (e.g. `foo` for `foo.match_1`). -/
+partial def parentWithRange (n : Name) : CommandElabM (Option Name) := do
+  match n with
+  | .str p _ | .num p _ =>
+    if p.isAnonymous then return none
+    if (← findDeclarationRanges? p).isSome then return some p
+    parentWithRange p
+  | .anonymous => return none
+
 elab "#closure" : command => do
   let env ← getEnv
   let roots := ((← IO.getEnv "ROOTS").getD "").splitOn "," |>.filter (· ≠ "")
-  let prefixes := ((← IO.getEnv "PREFIXES").getD "SumcheckProtocol").splitOn ","
+  let prefixes := ((← IO.getEnv "PREFIXES").getD "SumcheckProtocol,ProofComparison").splitOn ","
   let rootNames := roots.map (fun s => s.toName)
   for r in rootNames do
     unless env.contains r do logError m!"unknown root {r}"
-  let seen := collect env prefixes rootNames {}
+  let seen := collect env prefixes rootNames
   for n in seen.toList do
     let some idx := env.getModuleIdxFor? n | continue
+    let some ci := env.find? n | continue
     let mod := env.header.moduleNames[idx.toNat]!
+    let kind ← liftTermElabM (kindOf ci)
     match ← findDeclarationRanges? n with
     | some rng =>
-      IO.println s!"DECL {n} {mod} {rng.range.pos.line} {rng.range.endPos.line}"
-    | none => pure ()
+      IO.println s!"DECL {n} {mod} {kind} {rng.range.pos.line} {rng.range.endPos.line}"
+    | none =>
+      match ← parentWithRange n with
+      | some p =>
+        let some pidx := env.getModuleIdxFor? p | continue
+        let pmod := env.header.moduleNames[pidx.toNat]!
+        let some prng ← findDeclarationRanges? p | continue
+        let some pci := env.find? p | continue
+        let pkind ← liftTermElabM (kindOf pci)
+        IO.println s!"AUX {n} {mod} {kind} {p} {pmod} {pkind} {prng.range.pos.line} {prng.range.endPos.line}"
+      | none => IO.println s!"NOSRC {n} {mod} {kind}"
 
 #closure
