@@ -1,41 +1,41 @@
 import SumcheckProtocol.Properties.EvalRef.Streaming
-import SumcheckProtocol.Properties.EvalRef.SymbolicBridge
+import SumcheckProtocol.Properties.EvalRef.PartialEval
 import SumcheckProtocol.Src.BlendyProver
 
 /-!
 # BlendySC against the evaluation-form reference
 
-Separate correctness arguments, each against the reference specification:
+1. Sequential Lagrange weights (§4.1): `lagSum_spec` (shared with LogSpaceSC).
+2. AUX (§4.2): `AUX = Σ_{b3} B_{r1}(f)(·, b3)` (`blendyAux_getElem`), the partial
+   evaluation at the previous stages' challenges, marginalized over later stages.
+3. Prefix sums (§4.2): `PS[lo + B] - PS[lo] = Σ_{e<B} x[lo+e]` (`prefixSums_block`).
+4. Lagrange table update (§4.4 step 2(f)): `lagUpdate_chi`.
+5. Round message (§4.3 eq. (1)): a block of `AUX` is a marginal of `B_{r1} f`, and
+   `B_{r2}(B_{r1} f) = B_{r1 ++ r2} f` (`partialEval_partialEval`), so the message
+   is the reference message for all previous challenges (`blendyMessage_eq`);
+   rounds within a stage (`blendyStage_eq`) and stages (`blendyRounds_eq`) compose
+   by induction.
 
-1. Sequential Lagrange-weight generation (§4.1): `lagSum_spec` (shared with
-   LogSpaceSC, `Properties/EvalRef/Streaming.lean`).
-2. AUX table construction (§4.2): `blendyAux_getElem`.
-3. Prefix-sum range queries (§4.2): `prefixSums_getElem`, `prefixSums_block`.
-4. Within-stage Lagrange-weight updates (§4.4 step 2(f)): `lagUpdate_chi`.
-5. Round messages (§4.3 eq. (1)): `blendyMessage_eq`; composition of rounds in a
-   stage (`blendyStage_eq`) and of stages (`blendyRounds_eq`).
-
-Main result: `blendyProver_eq_refTranscript` for every stage partition
-(`stages.sum = n`; uneven partitions and zero-length stages included), and the
-symbolic corollary `blendyProver_correct`. Functional correctness only.
+Main result: `blendyProver_eq_refTranscript` for every partition `stages.sum = n`.
 -/
 
 namespace SumcheckProtocol.EvalRef
 
 open SumcheckProtocol.MultilinearProver
 
-section
 variable {𝔽 : Type*} [CommRing 𝔽]
 
 /-! ### 2. AUX table -/
 
-theorem blendyAux_getElem {P L Q n : ℕ} (f : Fin (2 ^ n) → 𝔽) (h : P + L + Q = n)
+theorem blendyAux_getElem {P L Q n : ℕ} (f : Fin (2 ^ n) → 𝔽) (h : P + (L + Q) = n)
     (r1 : Fin P → 𝔽) (k : ℕ) (hk : k < 2 ^ L) :
-    (blendyAux f h r1)[k] = ∑ b1, chi r1 b1 * ∑ b3, f (auxIdx h b1 ⟨k, hk⟩ b3) := by
+    (blendyAux f h r1)[k] = ∑ b3, partialEval h r1 f (catIdx rfl ⟨k, hk⟩ b3) := by
   rw [blendyAux, lagSum_spec (fun aux : Vector 𝔽 (2 ^ L) => aux[k]) r1 1 _
     (fun b1 => ∑ b3, f (auxIdx h b1 ⟨k, hk⟩ b3))
     (fun s a v => by simp only [Vector.getElem_ofFn, Fin.getElem_fin, loopSum_eq, smul_eq_mul])]
-  simp only [Vector.getElem_replicate, zero_add, one_mul, smul_eq_mul]
+  simp only [Vector.getElem_replicate, zero_add, one_mul, smul_eq_mul, Finset.mul_sum,
+    partialEval, auxIdx]
+  exact Finset.sum_comm
 
 /-! ### 3. Prefix sums -/
 
@@ -63,7 +63,7 @@ theorem lagUpdate_chi {j : ℕ} (r : Fin j → 𝔽) (w : 𝔽) :
   ext i hi
   have hidx : (⟨i, hi⟩ : Fin (2 ^ (j + 1)))
       = snocIdx ⟨i / 2, half_lt_two_pow ⟨i, hi⟩⟩ ⟨i % 2, Nat.mod_lt _ (by norm_num)⟩ :=
-    Fin.ext (by simp only [snocIdx, pairIdx]; omega)
+    Fin.ext (by simp only [snocIdx, catIdx, pairIdx_val]; omega)
   simp only [lagUpdate, Vector.getElem_ofFn]
   rw [show chi (Fin.snoc r w) ⟨i, hi⟩ = chi (Fin.snoc r w) (snocIdx _ _) from congrArg _ hidx,
     chi_snocIdx]
@@ -73,17 +73,16 @@ theorem lagUpdate_chi {j : ℕ} (r : Fin j → 𝔽) (w : 𝔽) :
 
 /-! ### 5. Round messages and composition -/
 
-theorem chi_append {p q : ℕ} (r : Fin p → 𝔽) (s : Fin q → 𝔽) (a : Fin (2 ^ p))
-    (c : Fin (2 ^ q)) : chi (Fin.append r s) (catIdx rfl a c) = chi r a * chi s c :=
-  chi_catIdx rfl r s a c
-
 /-- §4.3 eq. (1): a stage round message from `PS` and the Lagrange table is the
 reference message for the challenges of previous stages and of this stage. -/
-theorem blendyMessage_eq {P L Q n j E : ℕ} (f : Fin (2 ^ n) → 𝔽) (h : P + L + Q = n)
+theorem blendyMessage_eq {P L Q n j E : ℕ} (f : Fin (2 ^ n) → 𝔽) (h : P + (L + Q) = n)
     (hL : j + 1 + E = L) (hg : P + j + 1 + (E + Q) = n) (r1 : Fin P → 𝔽) (r2 : Fin j → 𝔽) :
     blendyMessage (prefixSums (blendyAux f h r1)) hL (Vector.ofFn (chi r2))
       = (refEval f hg (Fin.append r1 r2) 0, refEval f hg (Fin.append r1 r2) 1) := by
   subst hL
+  have hcomp := partialEval_partialEval h (show j + (E + Q + 1) = j + 1 + E + Q by omega) rfl
+    (by omega) r1 r2 f
+  simp only [Fin.cast_eq_self] at hcomp
   have key : ∀ b : Fin 2, (loopSum (2 ^ j) fun a => (Vector.ofFn (chi r2))[a] *
       ((prefixSums (blendyAux f h r1))[2 ^ E * (2 * a.val + b.val) + 2 ^ E]'(by
           have := block_le (E := E) rfl a b; omega)
@@ -91,19 +90,20 @@ theorem blendyMessage_eq {P L Q n j E : ℕ} (f : Fin (2 ^ n) → 𝔽) (h : P +
           have := block_le (E := E) rfl a b; have := Nat.two_pow_pos E; omega)))
       = refEval f hg (Fin.append r1 r2) b := by
     intro b
-    simp only [loopSum_eq, Vector.getElem_ofFn, Fin.getElem_fin]
-    simp only [prefixSums_block _ _ _ (block_le (E := E) rfl _ b), blendyAux_getElem, refEval,
-      Fin.eta]
-    rw [sum_catIdx (M := 𝔽) (rfl : P + j = P + j)]
-    simp_rw [sum_catIdx (M := 𝔽) (rfl : E + Q = E + Q), chi_append, Finset.mul_sum]
-    refine (Finset.sum_congr rfl fun a _ => Finset.sum_comm).trans (Finset.sum_comm.trans ?_)
-    refine Finset.sum_congr rfl fun b1 _ => Finset.sum_congr rfl fun a _ =>
-      Finset.sum_congr rfl fun e _ => Finset.sum_congr rfl fun b3 _ => ?_
-    have hidx : auxIdx h b1 ⟨2 ^ E * (2 * a.val + b.val) + e.val, by
-        have := block_le (E := E) rfl a b; omega⟩ b3 = roundIdx hg (catIdx rfl b1 a) b (catIdx rfl e b3) :=
-      Fin.ext (by simp only [auxIdx, roundIdx, catIdx, snocIdx, pairIdx]; ring)
-    rw [hidx]
-    ring
+    rw [refEval_eq_partialEval _ hg (by omega), ← hcomp]
+    simp only [loopSum_eq, Vector.getElem_ofFn, Fin.getElem_fin, Fin.eta,
+      prefixSums_block _ _ _ (block_le (E := E) rfl _ b), blendyAux_getElem, partialEval,
+      sum_catIdx (M := 𝔽) (rfl : E + Q = E + Q), Finset.mul_sum]
+    symm
+    conv_lhs => arg 2; ext e; rw [Finset.sum_comm]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun a _ => ?_
+    refine Finset.sum_congr rfl fun e _ => Finset.sum_congr rfl fun b3 _ =>
+      Finset.sum_congr rfl fun b1 _ => ?_
+    rw [show catIdx (p := j) (q := E + Q + 1) (by omega) a (consIdx b (catIdx rfl e b3))
+        = catIdx rfl ⟨2 ^ E * (2 * a.val + b.val) + e.val, by
+          have := block_le (E := E) rfl a b; omega⟩ b3 from
+      Fin.ext (by simp only [catIdx, consIdx, pairIdx_val]; ring)]
   exact Prod.ext (key 0) (key 1)
 
 /-- Reference message of global round `g`. -/
@@ -116,7 +116,7 @@ theorem refAt_congr {n : ℕ} (f : Fin (2 ^ n) → 𝔽) (ch : Fin n → 𝔽) {
 
 /-- Composition of the rounds of one stage. -/
 theorem blendyStage_eq {P L Q n : ℕ} (f : Fin (2 ^ n) → 𝔽) (ch : Fin n → 𝔽)
-    (h : P + L + Q = n) :
+    (h : P + (L + Q) = n) :
     ∀ (j e : ℕ) (hL : j + e = L) (hn : P + L ≤ n),
       blendyStage (prefixSums (blendyAux f h fun i : Fin P => ch ⟨i.val, by omega⟩)) ch P j e hL hn
           (Vector.ofFn (chi fun i : Fin j => ch ⟨P + i.val, by omega⟩))
@@ -148,13 +148,18 @@ theorem blendyRounds_eq {n : ℕ} (f : Fin (2 ^ n) → 𝔽) (ch : Fin n → �
       blendyRounds f ch stages P hP
         = List.ofFn fun k : Fin stages.sum => refAt f ch (P + k.val) (by omega)
   | [], _, _ => rfl
-  | L :: Ls, P, hP => by
-      have h : P + L + Ls.sum = n := by rw [List.sum_cons] at hP; omega
+  | 0 :: Ls, P, hP => by
+      rw [blendyRounds, blendyRounds_eq f ch Ls P]
+      exact List.ofFn_congr (by simp) (fun k : Fin Ls.sum => refAt f ch (P + k.val)
+        (by simp only [List.sum_cons, zero_add] at hP; omega))
+  | (L + 1) :: Ls, P, hP => by
+      have h : P + (L + 1 + Ls.sum) = n := by rw [List.sum_cons] at hP; omega
       have hinit : (Vector.replicate (2 ^ 0) (1 : 𝔽))
           = Vector.ofFn (chi fun i : Fin 0 => ch ⟨P + i.val, by omega⟩) := by
         ext i hi; simp [chi_zero]
-      rw [blendyRounds, hinit, blendyStage_eq f ch h, blendyRounds_eq f ch Ls (P + L),
-        List.ofFn_congr (List.sum_cons (a := L) (l := Ls)), List.ofFn_add]
+      rw [blendyRounds, hinit, blendyStage_eq f ch h, blendyRounds_eq f ch Ls (P + (L + 1)),
+        List.ofFn_congr (List.sum_cons (a := L + 1) (l := Ls))]
+      conv_rhs => rw [List.ofFn_add]
       congr 1
       all_goals exact congrArg List.ofFn (funext fun k => refAt_congr _ _ _ _ (by (try simp); omega))
 
@@ -174,17 +179,5 @@ theorem blendyProver_causal {n : ℕ} (stages : List ℕ) (hs : stages.sum = n)
     (blendyProver stages hs f ch)[i.val] = (blendyProver stages hs f ch')[i.val] := by
   simp only [blendyProver_eq_refTranscript]
   exact refTranscript_causal _ ch ch' i hch _ _
-
-end
-
-/-- **BlendySC symbolic correctness**, via the shared bridge. -/
-theorem blendyProver_correct {𝔽 : Type} [Field 𝔽] [DecidableEq 𝔽] [BEq 𝔽] [LawfulBEq 𝔽]
-    {n : ℕ} (stages : List ℕ) (hs : stages.sum = n) (p : CPoly.CMvPolynomial n 𝔽)
-    (hp : ∀ i, CPoly.CMvPolynomial.degreeOf i p ≤ 1) (ch : Fin n → 𝔽) :
-    blendyProver stages hs (fun k => (toEvalTable p)[k]) ch
-      = List.ofFn fun i => (honestProverMessageEvalsAt [(0 : 𝔽), 1] p i (prefixOf ch i) 0,
-          honestProverMessageEvalsAt [(0 : 𝔽), 1] p i (prefixOf ch i) 1) := by
-  rw [blendyProver_eq_refTranscript, refTranscript]
-  exact congrArg List.ofFn (funext fun i => refMessage_toEvalTable p hp i _)
 
 end SumcheckProtocol.EvalRef

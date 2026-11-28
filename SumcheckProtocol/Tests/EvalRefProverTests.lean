@@ -85,4 +85,15 @@ example : agree t4 c4d [2, 2] rfl = true := by native_decide
 example : agree t4 c4d [2, 1, 1] rfl = true := by native_decide
 example : agree t4 c4d [0, 4] rfl = true := by native_decide
 
+/-! ### §4.1 traversal: leaves in increasing index order, each with weight `χ_a(r)` -/
+
+def r3 : Fin 3 → 𝔽 := ![3, 0, 16]
+example : lagSum r3 1 (fun s a _ => s ++ [a.val]) [] = List.range 8 := by native_decide
+example : lagSum r3 1 (fun s _ v => s ++ [v]) [] = List.ofFn (chi r3) := by native_decide
+
+/-! ### Zero-length stages are skipped definitionally (no AUX pass) -/
+
+example (f : Fin (2 ^ 3) → 𝔽) (ch : Fin 3 → 𝔽) :
+    blendyProver [0, 3, 0] rfl f ch = blendyProver [3] rfl f ch := rfl
+
 end __EvalRefProverTests__

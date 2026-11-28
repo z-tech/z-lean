@@ -1,5 +1,4 @@
 import SumcheckProtocol.Src.MultilinearProver
-import SumcheckProtocol.Src.EvalForm
 
 /-!
 # Evaluation-form reference specification for multilinear sumcheck provers
@@ -21,10 +20,8 @@ Nothing here calls a prover algorithm. The table is accessed through a function
 `f : Fin (2^n) → 𝔽` (an input-access interface), so streaming algorithms that
 never materialise a table can be compared against the same target.
 
-Index arithmetic is expressed with a single constructor `pairIdx`
-(`(x, y) ↦ B·x + y`); `consIdx`, `snocIdx`, `catIdx` and `roundIdx` are its
-instances for prepending a top bit, appending a low bit, concatenating two bit
-strings, and the round split `(a, b, c)`.
+Index arithmetic has one constructor, `catIdx` (bit-string concatenation, i.e.
+Mathlib's `finProdFinEquiv`); `consIdx`, `snocIdx` and `roundIdx` are instances.
 -/
 
 namespace SumcheckProtocol.EvalRef
@@ -35,36 +32,25 @@ variable {𝔽 : Type*}
 
 /-! ### Index arithmetic -/
 
-theorem pairIdx_lt {A B N : ℕ} (h : A * B = N) {x y : ℕ} (hx : x < A) (hy : y < B) :
-    B * x + y < N := by
-  subst h
-  calc B * x + y < B * x + B := by omega
-    _ = B * (x + 1) := by ring
-    _ ≤ B * A := Nat.mul_le_mul_left _ hx
-    _ = A * B := Nat.mul_comm _ _
-
-/-- Mixed-radix pairing `(x, y) ↦ B·x + y`; `x` is the high-order part. -/
+/-- Mixed-radix pairing `(x, y) ↦ B·x + y` (`x` is the high-order part): Mathlib's
+`finProdFinEquiv`, re-typed along `A * B = N`. -/
 def pairIdx {A B N : ℕ} (h : A * B = N) (x : Fin A) (y : Fin B) : Fin N :=
-  ⟨B * x.val + y.val, pairIdx_lt h x.isLt y.isLt⟩
-
-theorem two_mul_two_pow (j : ℕ) : 2 * 2 ^ j = 2 ^ (j + 1) := (pow_succ' 2 j).symm
-
-theorem two_pow_mul_two (j : ℕ) : 2 ^ j * 2 = 2 ^ (j + 1) := (pow_succ 2 j).symm
+  Fin.cast h (finProdFinEquiv (x, y))
 
 theorem two_pow_mul_two_pow {p q n : ℕ} (h : p + q = n) : 2 ^ p * 2 ^ q = 2 ^ n := by
   rw [← h, pow_add]
 
-/-- Prepend a top (most significant) bit: value `2^j·b + a`. -/
-def consIdx {j : ℕ} (b : Fin 2) (a : Fin (2 ^ j)) : Fin (2 ^ (j + 1)) :=
-  pairIdx (two_mul_two_pow j) b a
-
-/-- Append a low (least significant) bit: value `2·a + b`. -/
-def snocIdx {j : ℕ} (a : Fin (2 ^ j)) (b : Fin 2) : Fin (2 ^ (j + 1)) :=
-  pairIdx (two_pow_mul_two j) a b
-
 /-- Concatenate bit strings `a ∈ {0,1}^p`, `c ∈ {0,1}^q`: value `2^q·a + c`. -/
 def catIdx {p q n : ℕ} (h : p + q = n) (a : Fin (2 ^ p)) (c : Fin (2 ^ q)) : Fin (2 ^ n) :=
   pairIdx (two_pow_mul_two_pow h) a c
+
+/-- Prepend a top (most significant) bit: value `2^j·b + a`. -/
+def consIdx {j : ℕ} (b : Fin 2) (a : Fin (2 ^ j)) : Fin (2 ^ (j + 1)) :=
+  catIdx (Nat.add_comm 1 j) b a
+
+/-- Append a low (least significant) bit: value `2·a + b`. -/
+def snocIdx {j : ℕ} (a : Fin (2 ^ j)) (b : Fin 2) : Fin (2 ^ (j + 1)) :=
+  catIdx rfl a b
 
 /-- The round split `(a, b, c) ∈ {0,1}^j × {0,1} × {0,1}^m` of an index in `{0,1}^n`. -/
 def roundIdx {j m n : ℕ} (h : j + 1 + m = n) (a : Fin (2 ^ j)) (b : Fin 2) (c : Fin (2 ^ m)) :
@@ -91,10 +77,12 @@ def refEval [CommRing 𝔽] {j m n : ℕ} (f : Fin (2 ^ n) → 𝔽) (h : j + 1 
     (r : Fin j → 𝔽) (b : Fin 2) : 𝔽 :=
   ∑ a : Fin (2 ^ j), ∑ c : Fin (2 ^ m), chi r a * f (roundIdx h a b c)
 
+theorem round_split {n : ℕ} (i : Fin n) : i.val + 1 + (n - (i.val + 1)) = n := by omega
+
 /-- Reference round-`i` message `(q_i(0), q_i(1))`, given the `i` previous challenges. -/
 def refMessage [CommRing 𝔽] {n : ℕ} (f : Fin (2 ^ n) → 𝔽) (i : Fin n) (r : Fin i.val → 𝔽) :
     𝔽 × 𝔽 :=
-  (refEval f (snoc_split_eq i) r 0, refEval f (snoc_split_eq i) r 1)
+  (refEval f (round_split i) r 0, refEval f (round_split i) r 1)
 
 /-- The first `i` challenges. -/
 def prefixOf {n : ℕ} (ch : Fin n → 𝔽) (i : Fin n) : Fin i.val → 𝔽 :=

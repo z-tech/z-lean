@@ -23,7 +23,7 @@ partition). For a stage with `P` previous variables, `L` stage variables and
   earlier rounds (`ch ⟨P + j, _⟩` is read after the round-`(P+j)` message).
 
 The input is accessed through `f : Fin (2^n) → 𝔽` and is read once per stage.
-Stage lengths may be `0` (such a stage emits nothing).
+A zero-length stage is skipped (no AUX pass).
 -/
 
 namespace SumcheckProtocol.EvalRef
@@ -33,12 +33,12 @@ open SumcheckProtocol.MultilinearProver
 variable {𝔽 : Type*} [CommRing 𝔽]
 
 /-- Index of `(b1, b2, b3) ∈ {0,1}^P × {0,1}^L × {0,1}^Q`. -/
-def auxIdx {P L Q n : ℕ} (h : P + L + Q = n) (b1 : Fin (2 ^ P)) (b2 : Fin (2 ^ L))
+def auxIdx {P L Q n : ℕ} (h : P + (L + Q) = n) (b1 : Fin (2 ^ P)) (b2 : Fin (2 ^ L))
     (b3 : Fin (2 ^ Q)) : Fin (2 ^ n) :=
-  catIdx h (catIdx rfl b1 b2) b3
+  catIdx h b1 (catIdx rfl b2 b3)
 
 /-- §4.2 `Aux_f(r1)`: `AUX[b2] = Σ_{b1} χ_{b1}(r1) · Σ_{b3} f(b1, b2, b3)`. -/
-def blendyAux {P L Q n : ℕ} (f : Fin (2 ^ n) → 𝔽) (h : P + L + Q = n) (r1 : Fin P → 𝔽) :
+def blendyAux {P L Q n : ℕ} (f : Fin (2 ^ n) → 𝔽) (h : P + (L + Q) = n) (r1 : Fin P → 𝔽) :
     Vector 𝔽 (2 ^ L) :=
   lagSum r1 1
     (fun aux b1 v => Vector.ofFn fun b2 => aux[b2] + v * loopSum (2 ^ Q) fun b3 => f (auxIdx h b1 b2 b3))
@@ -54,7 +54,8 @@ theorem half_lt_two_pow {j : ℕ} (i : Fin (2 ^ (j + 1))) : i.val / 2 < 2 ^ j :=
 
 /-- §4.4 step 2(f): `LagVector'[2a+β] = LagVector[a] · χ_β(w)`. -/
 def lagUpdate {j : ℕ} (v : Vector 𝔽 (2 ^ j)) (w : 𝔽) : Vector 𝔽 (2 ^ (j + 1)) :=
-  Vector.ofFn fun i => v[i.val / 2]'(half_lt_two_pow i) * (if i.val % 2 = 0 then 1 - w else w)
+  let w0 := 1 - w
+  Vector.ofFn fun i => v[i.val / 2]'(half_lt_two_pow i) * (if i.val % 2 = 0 then w0 else w)
 
 theorem block_le {j E L : ℕ} (hL : j + 1 + E = L) (a : Fin (2 ^ j)) (b : Fin 2) :
     2 ^ E * (2 * a.val + b.val) + 2 ^ E ≤ 2 ^ L := by
@@ -87,11 +88,12 @@ def blendyStage {n L : ℕ} (ps : Vector 𝔽 (2 ^ L + 1)) (ch : Fin n → 𝔽)
 def blendyRounds {n : ℕ} (f : Fin (2 ^ n) → 𝔽) (ch : Fin n → 𝔽) :
     (stages : List ℕ) → (P : ℕ) → P + stages.sum = n → List (𝔽 × 𝔽)
   | [], _, _ => []
-  | L :: Ls, P, hP =>
-      have h : P + L + Ls.sum = n := by rw [List.sum_cons] at hP; omega
+  | 0 :: Ls, P, hP => blendyRounds f ch Ls P (by simpa using hP)
+  | (L + 1) :: Ls, P, hP =>
+      have h : P + (L + 1 + Ls.sum) = n := by rw [List.sum_cons] at hP; omega
       let ps := prefixSums (blendyAux f h fun i : Fin P => ch ⟨i.val, by omega⟩)
-      blendyStage ps ch P 0 L (by omega) (by omega) (Vector.replicate (2 ^ 0) 1)
-        ++ blendyRounds f ch Ls (P + L) (by omega)
+      blendyStage ps ch P 0 (L + 1) (by omega) (by omega) (Vector.replicate (2 ^ 0) 1)
+        ++ blendyRounds f ch Ls (P + (L + 1)) (by omega)
 
 /-- BlendySC with stage lengths `stages` (`stages.sum = n`). -/
 def blendyProver {n : ℕ} (stages : List ℕ) (hs : stages.sum = n) (f : Fin (2 ^ n) → 𝔽)
