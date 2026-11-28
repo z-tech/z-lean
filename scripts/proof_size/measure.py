@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
-"""Measure proof sizes of the evaluation-form prover experiment.
+"""Proof-size measurement for the evaluation-form prover experiment.
 
-For each root theorem, `Closure.lean` computes the transitive closure of
-repo-local (`SumcheckProtocol.*`) declarations it depends on (types and
-values, via the Lean environment). This script counts nonblank, noncomment
-source lines of every declaration in that closure (its source range, plus an
-immediately preceding `omit ... in` line), and groups them by category.
+For each route (a set of root theorems), `Closure.lean` computes the transitive
+closure of repo-local declarations (types and values, from the Lean
+environment). Generated declarations without a source range (`foo._proof_1`,
+`foo.match_1`, `foo.eq_1`, `foo.congr_simp`, ...) are attributed to the
+declaration that owns their source (`foo`), even when that owner is not itself
+referenced.
 
-Counting rule: block comments `/- ... -/` (nested, including docstrings
-`/--`, `/-!`) and line comments `--` are removed; remaining nonblank lines
-are counted. Lines outside declarations (imports, `namespace`, `variable`,
-`section`, `open`) are not counted, for either route.
+Counting rule: the *union* of source lines of all owners (so overlapping
+ranges are counted once), plus an immediately preceding `omit ... in` line;
+block comments `/- -/` (nested, including docstrings) and `--` comments are
+removed; nonblank lines are counted. Lines outside declarations (imports,
+`namespace`, `variable`, `section`, `open`) are counted for no route.
 
-Usage (from the repo root, after `lake build SumcheckProtocol`):
+Roles: every line of a `Properties/` or `ProofComparison/` module, and every
+theorem anywhere, is *proof*; a definition in a prover module is *executable*;
+other `Src/` definitions are *spec/infra*.
 
-    python3 scripts/proof_size/measure.py
+Usage (after `lake build SumcheckProtocol ProofComparison`):
+
+    python3 scripts/proof_size/measure.py [--list] [--compoly]
 """
 import os
 import re
@@ -25,187 +31,294 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 NS = "SumcheckProtocol.EvalRef."
 MP = "SumcheckProtocol.MultilinearProver."
+PC = "ProofComparison."
 ROUTES = {
-    "baseline: multi_round_correctness": [MP + "multi_round_correctness"],
-    "new: multi_round_correctness_viaRef": [NS + "multi_round_correctness_viaRef"],
-    "new: LinearTime = ref": [NS + "multilinearProverEvalForm_eq_refTranscript"],
-    "new: symbolic bridge": [NS + "refMessage_toEvalTable"],
-    "new: LogSpace = ref": [NS + "logSpaceProver_eq_refTranscript"],
-    "new: LogSpace symbolic": [NS + "logSpaceProver_correct"],
-    "new: Blendy = ref": [NS + "blendyProver_eq_refTranscript"],
-    "new: Blendy symbolic": [NS + "blendyProver_correct"],
+    "S0 original symbolic (multi_round_correctness)": [MP + "multi_round_correctness"],
+    "S1 MSB-native symbolic (comparison)": [PC + "multi_round_correctness_msb"],
+    "E  eval-form (multi_round_correctness_viaRef)": [NS + "multi_round_correctness_viaRef"],
+    "E  LinearTime = ref": [NS + "multilinearProverEvalForm_eq_refTranscript"],
+    "E  symbolic bridge": [NS + "refTranscript_toEvalTable"],
+    "E  LogSpace = ref": [NS + "logSpaceProver_eq_refTranscript"],
+    "E  LogSpace symbolic": [NS + "logSpaceProver_correct"],
+    "E  Blendy = ref": [NS + "blendyProver_eq_refTranscript"],
+    "E  Blendy symbolic": [NS + "blendyProver_correct"],
 }
+# Optional routes: skipped when a root does not exist in the current tree.
+OPTIONAL = {"S1 MSB-native symbolic (comparison)", "E  symbolic bridge"}
 
+EXEC_MODULES = {"Src.LogSpaceProver", "Src.BlendyProver", "Src.LagrangeStream"}
+LINEAR_ALGO = {"computeS0S1_msb", "fold_msb_succ", "multilinearProverEvalForm"}
 SUBST_GROUP = {
     "substRound0_preserves_multilinear", "SubstRound0PreservesMultilinear",
     "fromCMvPolynomial_substRound0_symm", "fromCMvPolynomial_substRound0",
     "degreeOf_polynomial_eval_C_le_sup",
 }
-LINEAR_ALGO = {"computeS0S1_msb", "fold_msb_succ", "multilinearProverEvalForm"}
+AREAS = {
+    "Src.MultilinearProver": "pre-existing defs",
+    "Src.LogSpaceProver": "LogSpaceSC",
+    "Src.BlendyProver": "BlendySC",
+    "Src.LagrangeStream": "shared streaming",
+    "Src.BoolIndex": "shared index layer",
+    "Properties.BoolIndex": "shared index layer",
+    "Src.EvalRef": "eval-form spec",
+    "Properties.EvalRef.Basic": "shared eval-form math",
+    "Properties.EvalRef.PartialEval": "shared eval-form math",
+    "Properties.EvalRef.Streaming": "shared streaming",
+    "Properties.EvalRef.SymbolicBridge": "shared symbolic bridge",
+    "Properties.EvalRef.Interpolation": "shared symbolic bridge",
+    "Properties.EvalRef.Symbolic": "symbolic corollaries",
+    "Properties.EvalRef.LinearTime": "LinearTimeSC",
+    "Properties.EvalRef.LogSpace": "LogSpaceSC",
+    "Properties.EvalRef.Blendy": "BlendySC",
+    "Properties.MultilinearProver": "original symbolic proof",
+    "Properties.MultilinearProverBridge": "original symbolic proof",
+    "Properties.Lemmas.Hypercube": "original symbolic proof",
+}
 
 
-def category(name: str, module: str) -> str:
-    short = name.split(".")[-1]
-    m = module.replace("SumcheckProtocol.", "")
-    if m == "Src.MultilinearProver":
-        return "impl: LinearTimeSC" if short in LINEAR_ALGO else "pre-existing spec/infra"
-    if m == "Src.LogSpaceProver":
-        return "impl: LogSpaceSC"
-    if m == "Src.BlendyProver":
-        return "impl: BlendySC"
-    if m == "Src.LagrangeStream":
-        return "impl: shared streaming (loopSum, lagSum)"
-    if m == "Src.EvalRef":
-        return "new: eval-form reference spec"
-    if m == "Properties.EvalRef.Basic":
-        return "new: shared eval-form math"
-    if m == "Properties.EvalRef.Streaming":
-        return "new: shared streaming proofs"
-    if m == "Properties.EvalRef.SymbolicBridge":
-        return "new: shared symbolic bridge"
-    if m == "Properties.EvalRef.LinearTime":
-        return "new: LinearTimeSC-specific proof"
-    if m == "Properties.EvalRef.LogSpace":
-        return "new: LogSpaceSC-specific proof"
-    if m == "Properties.EvalRef.Blendy":
-        return "new: BlendySC-specific proof"
-    if m == "Src.SubstRound0" or short in SUBST_GROUP:
+def short_module(module):
+    return module.replace("SumcheckProtocol.", "", 1)
+
+
+def area(name, module):
+    if module.startswith("ProofComparison"):
+        return "MSB-native symbolic proof"
+    if module.startswith("CompPoly"):
+        return "CompPoly"
+    m = short_module(module)
+    leaf = name.split(".")[-1]
+    if m == "Src.SubstRound0" or leaf in SUBST_GROUP:
         return "pre-existing substRound0 lemmas"
-    if m in ("Properties.MultilinearProver", "Properties.MultilinearProverBridge",
-             "Properties.Lemmas.Hypercube"):
-        return "baseline proof"
-    return "pre-existing spec/infra"
+    if m == "Src.MultilinearProver" and leaf in LINEAR_ALGO:
+        return "LinearTimeSC"
+    return AREAS.get(m, "pre-existing defs")
 
 
-def strip_comments(text: str) -> str:
+def role(name, module, kind):
+    m = short_module(module)
+    if kind == "thm" or m.startswith("Properties") or module.startswith("ProofComparison"):
+        return "proof"
+    if m in EXEC_MODULES or (m == "Src.MultilinearProver" and name.split(".")[-1] in LINEAR_ALGO):
+        return "exec"
+    return "spec"
+
+
+def module_path(module):
+    parts = module.split(".")
+    if parts[0] == "CompPoly":
+        return os.path.join(ROOT, ".lake", "packages", "CompPoly", *parts) + ".lean"
+    return os.path.join(ROOT, *parts) + ".lean"
+
+
+def strip_comments(text):
     out, i, depth, n = [], 0, 0, len(text)
     while i < n:
         if text.startswith("/-", i):
             depth += 1
             i += 2
-            continue
-        if depth > 0 and text.startswith("-/", i):
+        elif depth > 0 and text.startswith("-/", i):
             depth -= 1
             i += 2
-            continue
-        if depth > 0:
+        elif depth > 0:
             if text[i] == "\n":
                 out.append("\n")
             i += 1
-            continue
-        if text.startswith("--", i):
+        elif text.startswith("--", i):
             while i < n and text[i] != "\n":
                 i += 1
-            continue
-        out.append(text[i])
-        i += 1
+        else:
+            out.append(text[i])
+            i += 1
     return "".join(out)
 
 
-_file_cache = {}
+_files = {}
 
 
-def file_lines(module: str):
-    if module not in _file_cache:
-        path = os.path.join(ROOT, *module.split(".")) + ".lean"
-        with open(path, encoding="utf-8") as fh:
+def file_lines(module):
+    if module not in _files:
+        with open(module_path(module), encoding="utf-8") as fh:
             raw = fh.read().split("\n")
-        stripped = strip_comments("\n".join(raw)).split("\n")
-        _file_cache[module] = (raw, stripped)
-    return _file_cache[module]
+        _files[module] = (raw, strip_comments("\n".join(raw)).split("\n"))
+    return _files[module]
 
 
-def decl_loc(module: str, start: int, end: int) -> int:
+def owner_lines(module, start, end):
+    """Counted (module, line) pairs of a declaration range."""
     raw, stripped = file_lines(module)
     s = start
-    # include a preceding `omit [...] in` line
     if s >= 2 and re.match(r"^\s*omit\b.*\bin\s*$", raw[s - 2]):
         s -= 1
-    return sum(1 for ln in stripped[s - 1:end] if ln.strip())
+    return {(module, k) for k in range(s, end + 1) if stripped[k - 1].strip()}
 
 
-def closure(roots):
-    env = dict(os.environ, ROOTS=",".join(roots))
-    res = subprocess.run(["lake", "env", "lean", "scripts/proof_size/Closure.lean"],
-                         cwd=ROOT, env=env, capture_output=True, text=True, check=True)
-    decls = {}
-    for line in res.stdout.splitlines():
-        if line.startswith("DECL "):
-            _, name, module, a, b = line.split()
-            decls[name] = (module, int(a), int(b))
-    if not decls:
-        sys.exit("empty closure:\n" + res.stdout + res.stderr)
-    return decls
+class Closure:
+    def __init__(self, roots, prefixes="SumcheckProtocol,ProofComparison"):
+        env = dict(os.environ, ROOTS=",".join(roots), PREFIXES=prefixes)
+        res = subprocess.run(["lake", "env", "lean", "scripts/proof_size/Closure.lean"],
+                             cwd=ROOT, env=env, capture_output=True, text=True)
+        if res.returncode != 0 or "unknown root" in res.stdout + res.stderr:
+            raise RuntimeError(res.stdout + res.stderr)
+        self.owners = {}   # owner name -> (module, kind, start, end)
+        self.decls, self.aux, self.nosrc = set(), [], []
+        for line in res.stdout.splitlines():
+            f = line.split()
+            if f[0] == "DECL":
+                _, name, mod, kind, a, b = f
+                self.decls.add(name)
+                self.owners[name] = (mod, kind, int(a), int(b))
+            elif f[0] == "AUX":
+                _, name, mod, kind, parent, pmod, pkind, a, b = f
+                self.aux.append((name, mod, parent, pmod))
+                self.owners.setdefault(parent, (pmod, pkind, int(a), int(b)))
+            elif f[0] == "NOSRC":
+                self.nosrc.append(f[1:])
+        # an AUX decl may be attributed to an owner outside the traversed packages
+        # (e.g. an instance helper generated into a CompPoly module); drop those.
+        pre = tuple(prefixes.split(","))
+        self.owners = {k: v for k, v in self.owners.items() if v[0].startswith(pre)}
+        self.line_owner = {}
+        self.overlap = 0
+        for name in sorted(self.owners):
+            mod, kind, a, b = self.owners[name]
+            for ln in owner_lines(mod, a, b):
+                if ln in self.line_owner:
+                    self.overlap += 1
+                else:
+                    self.line_owner[ln] = name
+
+    def lines(self, module_prefix=None):
+        return {ln for ln in self.line_owner
+                if module_prefix is None or ln[0].startswith(module_prefix)}
+
+    def classify(self, lines):
+        rows = {}
+        for ln in lines:
+            name = self.line_owner[ln]
+            mod, kind, _, _ = self.owners[name]
+            key = area(name, mod)
+            rows.setdefault(key, {"proof": 0, "exec": 0, "spec": 0, "owners": set()})
+            rows[key][role(name, mod, kind)] += 1
+            rows[key]["owners"].add(name)
+        return rows
 
 
-def summarize(decls):
-    cats = {}
-    for name, (module, a, b) in decls.items():
-        c = category(name, module)
-        cats.setdefault(c, [0, 0])
-        cats[c][0] += 1
-        cats[c][1] += decl_loc(module, a, b)
-    return cats
-
-
-def loc_of(decls):
-    return sum(decl_loc(m, a, b) for (m, a, b) in decls.values())
-
-
-def table(title, decls):
-    cats = summarize(decls)
+def print_rows(title, rows):
     print(f"\n### {title}\n")
-    print("| category | decls | LOC |")
-    print("|---|---:|---:|")
-    for c in sorted(cats):
-        print(f"| {c} | {cats[c][0]} | {cats[c][1]} |")
-    print(f"| **total** | {sum(v[0] for v in cats.values())} | {sum(v[1] for v in cats.values())} |")
+    print("| area | decls | proof | executable | spec/infra | total |")
+    print("|---|---:|---:|---:|---:|---:|")
+    tot = {"proof": 0, "exec": 0, "spec": 0, "n": 0}
+    for k in sorted(rows):
+        r = rows[k]
+        t = r["proof"] + r["exec"] + r["spec"]
+        print(f"| {k} | {len(r['owners'])} | {r['proof']} | {r['exec']} | {r['spec']} | {t} |")
+        for c in ("proof", "exec", "spec"):
+            tot[c] += r[c]
+        tot["n"] += len(r["owners"])
+    print(f"| **total** | {tot['n']} | {tot['proof']} | {tot['exec']} | {tot['spec']} | "
+          f"{tot['proof'] + tot['exec'] + tot['spec']} |")
+
+
+class Merged:
+    """Union of several closures (line ownership taken from the first that has a line)."""
+
+    def __init__(self, cls):
+        self.owners, self.line_owner = {}, {}
+        for c in cls:
+            self.owners.update(c.owners)
+            for ln, o in c.line_owner.items():
+                self.line_owner.setdefault(ln, o)
+
+    classify = Closure.classify
 
 
 def main():
-    closures = {k: closure(v) for k, v in ROUTES.items()}
-    for k, d in closures.items():
-        table(k, d)
+    cl = {}
+    for label, roots in ROUTES.items():
+        try:
+            cl[label] = Closure(roots)
+        except RuntimeError as e:
+            if label in OPTIONAL or "unknown root" in str(e):
+                print(f"(skipping route {label!r}: root not found)")
+                continue
+            raise
 
-    base = closures["baseline: multi_round_correctness"]
-    new = closures["new: multi_round_correctness_viaRef"]
-    common = set(base) & set(new)
-    print("\n### Milestone 1: same theorem statement, two routes\n")
-    print("| | decls | LOC |")
-    print("|---|---:|---:|")
-    for label, d in (("baseline closure", base), ("eval-form closure", new)):
-        print(f"| {label} | {len(d)} | {loc_of(d)} |")
-    cd = {k: base[k] for k in common}
-    print(f"| shared by both | {len(cd)} | {loc_of(cd)} |")
-    bo = {k: base[k] for k in set(base) - common}
-    no = {k: new[k] for k in set(new) - common}
-    print(f"| baseline only | {len(bo)} | {loc_of(bo)} |")
-    print(f"| eval-form only | {len(no)} | {loc_of(no)} |")
+    print("## Audit\n")
+    print("| route | owners | of which generated-only | AUX decls | AUX in other module "
+          "| no source | overlapping lines |")
+    print("|---|---:|---:|---:|---:|---:|---:|")
+    for label, c in cl.items():
+        pulled = len(set(c.owners) - c.decls)
+        cross = sum(1 for (_, mod, _, pmod) in c.aux if mod != pmod)
+        print(f"| {label} | {len(c.owners)} | {pulled} | {len(c.aux)} | {cross} | "
+              f"{len(c.nosrc)} | {c.overlap} |")
 
-    lin = closures["new: multi_round_correctness_viaRef"]
-    ls = closures["new: LogSpace symbolic"]
-    bl = closures["new: Blendy symbolic"]
-    print("\n### Marginal cost of each further algorithm (symbolic guarantee)\n")
-    print("| step | new decls | new LOC | cumulative LOC (route union) |")
-    print("|---|---:|---:|---:|")
-    seen = {}
-    for label, d in (("LinearTimeSC (incl. shared spec + bridge)", lin),
-                     ("+ LogSpaceSC", ls), ("+ BlendySC", bl)):
-        add = {k: v for k, v in d.items() if k not in seen}
-        seen.update(add)
-        print(f"| {label} | {len(add)} | {loc_of(add)} | {loc_of(seen)} |")
-    print("\nNew declarations per step, by category:")
-    seen = {}
-    for label, d in (("LinearTimeSC", lin), ("LogSpaceSC", ls), ("BlendySC", bl)):
-        add = {k: v for k, v in d.items() if k not in seen}
-        seen.update(add)
-        table(f"new for {label}", add)
+    for label, c in cl.items():
+        print_rows(label, c.classify(c.lines()))
+
+    def compare(a, b):
+        A, B = cl[a].lines(), cl[b].lines()
+        print(f"\n### {a}  vs  {b}\n")
+        print("| | LOC | proof LOC |")
+        print("|---|---:|---:|")
+        m = Merged([cl[a], cl[b]])
+        for label, s in ((a, A), (b, B), ("shared", A & B), (a + " only", A - B),
+                         (b + " only", B - A)):
+            rows = m.classify(s)
+            print(f"| {label} | {len(s)} | {sum(r['proof'] for r in rows.values())} |")
+
+    s0 = "S0 original symbolic (multi_round_correctness)"
+    s1 = "S1 MSB-native symbolic (comparison)"
+    e = "E  eval-form (multi_round_correctness_viaRef)"
+    print("\n## Milestone 1: same algorithm, statement and assumptions")
+    compare(s0, e)
+    if s1 in cl:
+        compare(s1, e)
+        compare(s0, s1)
+
+    print("\n## Marginal and cumulative cost (symbolic guarantee)\n")
+    print("| step | new LOC | new proof LOC | cumulative LOC | cumulative proof LOC |")
+    print("|---|---:|---:|---:|---:|")
+    seen = set()
+    seq = [("LinearTimeSC (incl. shared spec + bridge)", e), ("+ LogSpaceSC", "E  LogSpace symbolic"),
+           ("+ BlendySC", "E  Blendy symbolic")]
+    merged = Merged([cl[k] for _, k in seq])
+    steps = []
+    for label, k in seq:
+        new = cl[k].lines() - seen
+        seen |= new
+        steps.append((label, new))
+        cum = merged.classify(seen)
+        nr = merged.classify(new)
+        print(f"| {label} | {len(new)} | {sum(r['proof'] for r in nr.values())} | {len(seen)} | "
+              f"{sum(r['proof'] for r in cum.values())} |")
+    for label, new in steps:
+        print_rows(f"new lines for {label}", merged.classify(new))
+
+    if "--compoly" in sys.argv:
+        print("\n## CompPoly declarations used (not part of the repo; for context)\n")
+        print("| route | CompPoly owners | CompPoly LOC |")
+        print("|---|---:|---:|")
+        for label, roots in ROUTES.items():
+            if label not in cl:
+                continue
+            c = Closure(roots, "SumcheckProtocol,ProofComparison,CompPoly")
+            lines = c.lines("CompPoly")
+            owners = {c.line_owner[ln] for ln in lines}
+            print(f"| {label} | {len(owners)} | {len(lines)} |")
 
     if "--list" in sys.argv:
-        for k, d in closures.items():
-            print(f"\n## {k}")
-            for name, (m, a, b) in sorted(d.items(), key=lambda x: (x[1][0], x[1][1])):
-                print(f"{decl_loc(m, a, b):5d}  {category(name, m):40s} {name}")
+        for label, c in cl.items():
+            print(f"\n## {label}")
+            per = {}
+            for ln, o in c.line_owner.items():
+                per[o] = per.get(o, 0) + 1
+            for o in sorted(per, key=lambda o: (c.owners[o][0], c.owners[o][2])):
+                mod, kind, _, _ = c.owners[o]
+                flag = "" if o in c.decls else "  [via generated decl]"
+                print(f"{per[o]:5d}  {role(o, mod, kind):5s} {area(o, mod):32s} {o}{flag}")
+            for x in c.nosrc:
+                print(f"  NOSRC {' '.join(x)}")
 
 
 if __name__ == "__main__":

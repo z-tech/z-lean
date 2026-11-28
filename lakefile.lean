@@ -56,3 +56,6 @@ require "leanprover-community" / mathlib @ git "v4.35.0"
 -- Pinned to a specific rev (not `master`) so upstream churn doesn't break CI.
 -- Bump deliberately when picking up new CompPoly features.
 require CompPoly from git "https://github.com/Verified-zkEVM/CompPoly" @ "v4.35.0"
+
+-- Comparison-only proofs for `EXPERIMENT.md` (not imported by `SumcheckProtocol`).
+lean_lib «ProofComparison» where
