@@ -35,6 +35,7 @@ PC = "ProofComparison."
 ROUTES = {
     "S0 original symbolic (multi_round_correctness)": [MP + "multi_round_correctness"],
     "S1 MSB-native symbolic (comparison)": [PC + "multi_round_correctness_msb"],
+    "S2 interpolation symbolic (comparison)": [PC + "Interp.multi_round_correctness_interp"],
     "E  eval-form (multi_round_correctness_viaRef)": [NS + "multi_round_correctness_viaRef"],
     "E  LinearTime = ref": [NS + "multilinearProverEvalForm_eq_refTranscript"],
     "E  symbolic bridge": [NS + "refTranscript_toEvalTable"],
@@ -43,8 +44,11 @@ ROUTES = {
     "E  Blendy = ref": [NS + "blendyProver_eq_refTranscript"],
     "E  Blendy symbolic": [NS + "blendyProver_correct"],
 }
-# Optional routes: skipped when a root does not exist in the current tree.
-OPTIONAL = {"S1 MSB-native symbolic (comparison)", "E  symbolic bridge"}
+# Optional routes may be absent from older trees (e.g. when measuring a past commit).
+# They are skipped *only* when Lean reports an unknown root; any other failure
+# (compile error, stale build) aborts. A missing required root also aborts.
+OPTIONAL = {"S1 MSB-native symbolic (comparison)", "S2 interpolation symbolic (comparison)",
+            "E  symbolic bridge"}
 
 EXEC_MODULES = {"Src.LogSpaceProver", "Src.BlendyProver", "Src.LagrangeStream"}
 LINEAR_ALGO = {"computeS0S1_msb", "fold_msb_succ", "multilinearProverEvalForm"}
@@ -81,8 +85,10 @@ def short_module(module):
 
 
 def area(name, module):
-    if module.startswith("ProofComparison"):
-        return "MSB-native symbolic proof"
+    if module == "ProofComparison.SymbolicMSB":
+        return "S1 MSB-native symbolic proof"
+    if module == "ProofComparison.SymbolicInterp":
+        return "S2 interpolation symbolic proof"
     if module.startswith("CompPoly"):
         return "CompPoly"
     m = short_module(module)
@@ -152,13 +158,22 @@ def owner_lines(module, start, end):
     return {(module, k) for k in range(s, end + 1) if stripped[k - 1].strip()}
 
 
+class MissingRoot(Exception):
+    """Lean reported `unknown root` for some of a route's roots (and nothing else)."""
+
+
 class Closure:
     def __init__(self, roots, prefixes="SumcheckProtocol,ProofComparison"):
         env = dict(os.environ, ROOTS=",".join(roots), PREFIXES=prefixes)
         res = subprocess.run(["lake", "env", "lean", "scripts/proof_size/Closure.lean"],
                              cwd=ROOT, env=env, capture_output=True, text=True)
-        if res.returncode != 0 or "unknown root" in res.stdout + res.stderr:
-            raise RuntimeError(res.stdout + res.stderr)
+        out = res.stdout + res.stderr
+        errors = [ln for ln in out.splitlines() if "error" in ln]
+        missing = re.findall(r"unknown root (\S+)", out)
+        if missing and len(missing) == len(errors):
+            raise MissingRoot(", ".join(missing))
+        if res.returncode != 0 or errors:
+            raise RuntimeError(f"Closure.lean failed for {roots}:\n{out}")
         self.owners = {}   # owner name -> (module, kind, start, end)
         self.decls, self.aux, self.nosrc = set(), [], []
         for line in res.stdout.splitlines():
@@ -233,15 +248,19 @@ class Merged:
 
 
 def main():
-    cl = {}
+    cl, skipped = {}, {}
     for label, roots in ROUTES.items():
         try:
             cl[label] = Closure(roots)
-        except RuntimeError as e:
-            if label in OPTIONAL or "unknown root" in str(e):
-                print(f"(skipping route {label!r}: root not found)")
-                continue
-            raise
+        except MissingRoot as e:
+            if label not in OPTIONAL:
+                sys.exit(f"required route {label!r}: unknown root(s) {e}")
+            skipped[label] = str(e)
+    if skipped:
+        print("## Skipped optional routes (root not in this tree)\n")
+        for label, roots in skipped.items():
+            print(f"- {label}: {roots}")
+        print()
 
     print("## Audit\n")
     print("| route | owners | of which generated-only | AUX decls | AUX in other module "
@@ -269,12 +288,12 @@ def main():
 
     s0 = "S0 original symbolic (multi_round_correctness)"
     s1 = "S1 MSB-native symbolic (comparison)"
+    s2 = "S2 interpolation symbolic (comparison)"
     e = "E  eval-form (multi_round_correctness_viaRef)"
     print("\n## Milestone 1: same algorithm, statement and assumptions")
-    compare(s0, e)
-    if s1 in cl:
-        compare(s1, e)
-        compare(s0, s1)
+    for a, b in ((s0, e), (s1, e), (s2, e), (s0, s1), (s1, s2), (s0, s2)):
+        if a in cl and b in cl:
+            compare(a, b)
 
     print("\n## Marginal and cumulative cost (symbolic guarantee)\n")
     print("| step | new LOC | new proof LOC | cumulative LOC | cumulative proof LOC |")

@@ -25,7 +25,9 @@ open Lean Elab Command in
   let a := ty `SumcheckProtocol.MultilinearProver.multi_round_correctness
   let b := ty `SumcheckProtocol.EvalRef.multi_round_correctness_viaRef
   let c := ty `ProofComparison.multi_round_correctness_msb
-  logInfo m!"same statement (Expr.eqv): viaRef {a == b}, msb {a == c}"
+  let d := ty `ProofComparison.Interp.multi_round_correctness_interp
+  logInfo m!"same statement (Expr.eqv): viaRef {a == b}, msb {a == c}, interp {a == d}"
 example : type_of% @multi_round_correctness := @multi_round_correctness_viaRef
 example : type_of% @multi_round_correctness_viaRef := @multi_round_correctness
 #print axioms ProofComparison.multi_round_correctness_msb
+#print axioms ProofComparison.Interp.multi_round_correctness_interp
