@@ -33,3 +33,4 @@ import LinearCodes.MCA.RS.ArrayBridge
 import LinearCodes.MCA.RS.MCABound
 import LinearCodes.NovelBasis
 import LinearCodes.NovelBasisDegree
+import LinearCodes.NovelBasisFFT
