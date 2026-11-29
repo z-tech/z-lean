@@ -39,6 +39,7 @@ import SumcheckProtocol.Properties.Lemmas.Eval
 import SumcheckProtocol.Properties.Lemmas.Nat
 import SumcheckProtocol.Properties.Lemmas.HonestRoundProofs
 import SumcheckProtocol.Properties.Lemmas.BadTranscriptAnalysis
+import SumcheckProtocol.Properties.Lemmas.AgreementBridge
 
 
 -- every monomial in a CMvPolynomial has exponent at variable i bounded by indDegreeK
@@ -341,25 +342,18 @@ lemma difference_poly_degree_le {𝔽 : Type _} [Field 𝔽] [Fintype 𝔽] [Dec
   simpa [differencePoly, i0] using le_trans hsub_le hmax_le
 
 -- Schwartz-Zippel core for univariate: distinct polynomials g ≠ h with deg(g-h) ≤ d
--- agree on at most d field elements (evaluated via nextClaim). Contrapositive
--- of `CPoly.CMvPolynomial.eval_ext_univariate`: if the agreement set were larger
--- than `d`, the helper would conclude `g = h`, contradicting `hgh_ne`.
+-- agree on at most d field elements (evaluated via nextClaim). Re-derived from the Mathlib-only
+-- root-counting core `IOPKnowledge.RoundReduction.card_agree_le_poly` through the single
+-- representation adapter `IOPKnowledge.RoundReduction.card_nextClaim_eq_le`
+-- (`SumcheckProtocol.Properties.Lemmas.AgreementBridge`).
 lemma agreement_set_card_le {𝔽 : Type _} [Field 𝔽] [Fintype 𝔽] [DecidableEq 𝔽]
     (g h : CPoly.CMvPolynomial 1 𝔽) (d : ℕ)
     (hgh_ne : g ≠ h)
     (hdiffdeg : MvPolynomial.degreeOf (⟨0, by decide⟩ : Fin 1) (differencePoly g h) ≤ d) :
     ({a ∈ (Finset.univ : Finset 𝔽) |
         nextClaim (𝔽 := 𝔽) (roundChallenge := a) g =
-          nextClaim (𝔽 := 𝔽) (roundChallenge := a) h}).card ≤ d := by
-  classical
-  letI : BEq 𝔽 := instBEqOfDecidableEq
-  letI : LawfulBEq 𝔽 := CPoly.lawfulBEqOfDecidableEq
-  by_contra hgt
-  push Not at hgt
-  apply hgh_ne
-  exact CPoly.CMvPolynomial.eval_ext_univariate (d := d) (S := Finset.univ)
-    (by simpa [differencePoly] using hdiffdeg)
-    (by exact hgt)
+          nextClaim (𝔽 := 𝔽) (roundChallenge := a) h}).card ≤ d :=
+  IOPKnowledge.RoundReduction.card_nextClaim_eq_le g h d hgh_ne hdiffdeg
 
 -- the set of challenges where the adversary "disagrees but agrees at the challenge point"
 -- is a subset of the polynomial agreement set
