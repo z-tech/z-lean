@@ -8,6 +8,7 @@ import IOPKnowledge.PartialReduction
 import IOPKnowledge.RoundCodec
 import IOPKnowledge.ProbBridge
 import IOPKnowledge.Query
+import IOPKnowledge.JointLaw
 
 /-!
 # IOPKnowledge — a reusable round-by-round knowledge-soundness library for ideal IOPs
