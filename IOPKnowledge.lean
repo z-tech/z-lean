@@ -7,6 +7,7 @@ import IOPKnowledge.RoundReduction
 import IOPKnowledge.PartialReduction
 import IOPKnowledge.RoundCodec
 import IOPKnowledge.ProbBridge
+import IOPKnowledge.Query
 
 /-!
 # IOPKnowledge — a reusable round-by-round knowledge-soundness library for ideal IOPs
