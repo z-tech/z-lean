@@ -9,6 +9,7 @@ import IOPKnowledge.RoundCodec
 import IOPKnowledge.ProbBridge
 import IOPKnowledge.Query
 import IOPKnowledge.JointLaw
+import IOPKnowledge.Folding
 
 /-!
 # IOPKnowledge — a reusable round-by-round knowledge-soundness library for ideal IOPs
