@@ -35,3 +35,4 @@ import LinearCodes.NovelBasis
 import LinearCodes.NovelBasisDegree
 import LinearCodes.NovelBasisFFT
 import LinearCodes.Uniform
+import LinearCodes.SuffixMask
