@@ -5,4 +5,5 @@ import SumcheckProtocol.Properties.MultilinearProverBridge
 import SumcheckProtocol.Tests
 import SumcheckProtocol.IP.InteractiveProtocol
 import SumcheckProtocol.IP.InnerProduct
+import SumcheckProtocol.IP.InnerProductReduction
 import SumcheckProtocol.IP.SharpSAT
