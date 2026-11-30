@@ -156,10 +156,6 @@ theorem chi_catIdx {p q n : ℕ} (h : p + q = n) (r : Fin p → 𝔽) (s : Fin q
   simp only [chi, boolPoint_msb_catIdx, Fin.cast_eq_self, Fin.prod_univ_add, Fin.append_left,
     Fin.append_right]
 
-theorem chi_append {p q : ℕ} (r : Fin p → 𝔽) (s : Fin q → 𝔽) (a : Fin (2 ^ p))
-    (c : Fin (2 ^ q)) : chi (Fin.append r s) (catIdx rfl a c) = chi r a * chi s c :=
-  chi_catIdx rfl r s a c
-
 /-- Two Boolean weights form a Kronecker delta. -/
 theorem eqf_bitVal_bitVal (b b' : Fin 2) :
     eqf (bitVal (𝔽 := 𝔽) b) (bitVal b') = if b' = b then 1 else 0 := by
