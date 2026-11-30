@@ -4,7 +4,7 @@ import SumcheckProtocol.Properties.Lemmas.Hypercube
 import SumcheckProtocol.Src.EvalForm
 
 /-!
-# S2: direct symbolic correctness of LinearTimeSC via interpolation (comparison only)
+# Direct symbolic correctness of LinearTimeSC via interpolation (comparison only)
 
 A proof of `MultilinearProver.multi_round_correctness` that uses neither
 `substRound0` nor the evaluation-form reference `refTranscript`. The polynomial
