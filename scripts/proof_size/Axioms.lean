@@ -1,24 +1,6 @@
 import SumcheckProtocol
 import ProofComparison
 open SumcheckProtocol.EvalRef SumcheckProtocol.MultilinearProver
-#print axioms refTranscript_toEvalTable
-#print axioms eval_eq_sum_chi
-#print axioms multilinearProverEvalForm_eq_refTranscript
-#print axioms multi_round_correctness_viaRef
-#print axioms multi_round_correctness
-#print axioms logSpaceProver_eq_refTranscript
-#print axioms logSpaceProver_correct
-#print axioms blendyProver_eq_refTranscript
-#print axioms blendyProver_correct
-#print axioms refTranscript_causal
-#print axioms multilinearProverEvalForm_causal
-#print axioms logSpaceProver_causal
-#print axioms blendyProver_causal
-
-#print axioms MvPolynomial.eval_eq_sum_bool_of_degreeOf_le_one
-#print axioms sum_boolPoint_msb
-#print axioms ProofComparison.multi_round_correctness_msb
-#print axioms ProofComparison.Interp.multi_round_correctness_interp
 
 /-! ### Checks that fail the file (and hence CI-style runs) on violation
 
@@ -42,19 +24,25 @@ open Lean Elab Command in
 open Lean Elab Command in
 #eval show CommandElabM Unit from do
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
-  for n in [``SumcheckProtocol.EvalRef.eval_eq_sum_chi,
+  for n in [
+      ``refTranscript_toEvalTable,
+      ``eval_eq_sum_chi,
+      ``multilinearProverEvalForm_eq_refTranscript,
+      ``multi_round_correctness_viaRef,
+      ``multi_round_correctness,
+      ``logSpaceProver_eq_refTranscript,
+      ``logSpaceProver_correct,
+      ``blendyProver_eq_refTranscript,
+      ``blendyProver_correct,
+      ``refTranscript_causal,
+      ``multilinearProverEvalForm_causal,
+      ``logSpaceProver_causal,
+      ``blendyProver_causal,
       ``MvPolynomial.eval_eq_sum_bool_of_degreeOf_le_one,
-      ``SumcheckProtocol.EvalRef.refTranscript_toEvalTable,
-      ``SumcheckProtocol.EvalRef.multi_round_correctness_viaRef,
-      ``SumcheckProtocol.EvalRef.logSpaceProver_correct,
-      ``SumcheckProtocol.EvalRef.blendyProver_correct,
-      ``SumcheckProtocol.EvalRef.blendyProver_causal,
+      ``sum_boolPoint_msb,
       ``ProofComparison.multi_round_correctness_msb,
       ``ProofComparison.Interp.multi_round_correctness_interp] do
-    let axs ← Lean.collectAxioms n
-    for ax in axs do
-      unless allowed.contains ax do throwError "{n} depends on non-standard axiom {ax}"
+    for ax in ← Lean.collectAxioms n do
+      unless allowed.contains ax do
+        throwError "{n} depends on non-standard axiom {ax}"
   logInfo "axiom check passed"
-
-example : type_of% @multi_round_correctness := @multi_round_correctness_viaRef
-example : type_of% @multi_round_correctness_viaRef := @multi_round_correctness
