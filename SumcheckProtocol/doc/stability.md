@@ -49,9 +49,8 @@ Public names unlikely to change but locations / signatures may.
   [`Properties/EvalRef/`](../Properties/EvalRef/). All three provers equal
   `refTranscript` (`*_eq_refTranscript`, `*_causal`); the symbolic
   guarantee follows from `refTranscript_toEvalTable`
-  (`Properties/EvalRef/Symbolic.lean`). Functional correctness only:
-  space/time bounds are not verified. See the experiment report
-  `EXPERIMENT.md` (repo root, not part of the library).
+  (`Properties/EvalRef/Symbolic.lean`). Functional correctness and
+  challenge causality are proved; space/time bounds are not.
 - **MSB / LSB convention layer** ([`Src/Convention.lean`](../Src/Convention.lean)).
   Council direction: collapse to **MSB-only**; LSB wrappers will be
   removed.
