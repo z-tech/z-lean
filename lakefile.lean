@@ -42,5 +42,5 @@ require "leanprover-community" / mathlib @ git "v4.35.0"
 -- Bump deliberately when picking up new CompPoly features.
 require CompPoly from git "https://github.com/Verified-zkEVM/CompPoly" @ "v4.35.0"
 
--- Comparison-only proofs for `EXPERIMENT.md` (not imported by `SumcheckProtocol`).
+-- Proof-size comparison, independent of SumcheckProtocol's public API.
 lean_lib «ProofComparison» where
