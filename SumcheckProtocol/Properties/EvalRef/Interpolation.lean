@@ -1,19 +1,49 @@
 import SumcheckProtocol.Properties.EvalRef.Basic
 import CompPoly.Multivariate.MvPolyEquiv.Eval
-import Mathlib.Combinatorics.Nullstellensatz
 
 /-!
-# Multilinear interpolation without substitution
+# Multilinear interpolation
 
-`eval_eq_sum_chi`: a polynomial of individual degree `≤ 1` is the multilinear
-extension of its Boolean table, `p(x) = Σ_a χ_a(x) · p(a)`.
+`eval_eq_sum_chi`: over any commutative ring, a polynomial of individual degree
+`≤ 1` is the multilinear extension of its Boolean table,
+`p(x) = Σ_a χ_a(x) · p(a)`.
 
-Both sides are polynomials of individual degree `≤ 1` in `x` that agree on
-`{0,1}^n` (`sum_chi_bool`: on a Boolean point the weights `χ_a(x)` are a
-Kronecker delta), so they are equal by the combinatorial Nullstellensatz
-(`MvPolynomial.eq_zero_of_eval_zero_at_prod_finset`, with `S i = {0, 1}`).
-No variable substitution (`substRound0`) is needed.
+The core is the index-free `MvPolynomial.eval_eq_sum_bool_of_degreeOf_le_one`
+(a Mathlib candidate): expand `p` into monomials; each is square-free, so it is a
+product of one-variable factors `x_i^{d_i}` (`d_i ≤ 1`); a sum over
+`b : σ → Fin 2` of a product of one-variable terms is a product of two-term sums
+(`Fintype.prod_sum`); and `(1-x)·0^d + x·1^d = x^d` for `d ≤ 1`.
+`sum_boolPoint_msb` transports sums over `σ → Fin 2` to the MSB-indexed
+`Fin (2^n)` sums used here.
+
+`sum_chi_bool` (on a Boolean point the weights are a Kronecker delta) is used by
+the symbolic bridge for its Boolean-suffix step.
 -/
+
+namespace MvPolynomial
+
+/-- A polynomial of individual degree `≤ 1` is the multilinear extension of its
+values on `{0,1}^σ`. -/
+theorem eval_eq_sum_bool_of_degreeOf_le_one {R σ : Type*} [CommRing R] [Fintype σ]
+    [DecidableEq σ] (p : MvPolynomial σ R) (hp : ∀ i, p.degreeOf i ≤ 1) (x : σ → R) :
+    eval x p = ∑ b : σ → Fin 2, (∏ i, if b i = 1 then x i else 1 - x i) *
+      eval (fun i => if b i = 1 then 1 else 0) p := by
+  simp only [eval_eq, Finset.mul_sum]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun d hd => ?_
+  have hsupp : ∀ y : σ → R, ∏ i ∈ d.support, y i ^ d i = ∏ i, y i ^ d i := fun y =>
+    Finset.prod_subset (Finset.subset_univ _)
+      (fun i _ hi => by rw [Finsupp.notMem_support_iff.mp hi, pow_zero])
+  simp only [hsupp, mul_left_comm _ (p.coeff d), ← Finset.mul_sum, ← Finset.prod_mul_distrib]
+  rw [← Fintype.prod_sum (fun i (β : Fin 2) =>
+    (if β = 1 then x i else 1 - x i) * (if β = 1 then (1 : R) else 0) ^ d i)]
+  congr 1
+  refine Finset.prod_congr rfl fun i _ => ?_
+  rw [Fin.sum_univ_two]
+  rcases Nat.le_one_iff_eq_zero_or_eq_one.mp ((monomial_le_degreeOf i hd).trans (hp i)) with h | h <;>
+    simp [h]
+
+end MvPolynomial
 
 namespace SumcheckProtocol.EvalRef
 
@@ -35,33 +65,31 @@ theorem sum_chi_bool {𝔽 : Type*} [CommRing 𝔽] :
         sum_chi_bool s hs (fun y => g (Fin.cons (bitVal 1) y))]
       rcases hx 0 with h | h <;> simp only [Fin.cons_zero] at h <;> subst h <;> simp [eqf]
 
-variable {𝔽 : Type*} [Field 𝔽]
+/-- MSB-indexed hypercube sums are sums over `Fin n → Fin 2`. -/
+theorem sum_boolPoint_msb {𝔽 M : Type*} [Zero 𝔽] [One 𝔽] [AddCommMonoid M] :
+    ∀ {n : ℕ} (G : (Fin n → 𝔽) → M),
+      ∑ a : Fin (2 ^ n), G (boolPoint_msb a) = ∑ b : Fin n → Fin 2, G (fun i => bitVal (b i))
+  | 0, G => by
+      rw [sum_two_pow_zero, Fintype.sum_unique]
+      exact congrArg G (Subsingleton.elim _ _)
+  | n + 1, G => by
+      rw [sum_consIdx, ← (Fin.consEquiv fun _ => Fin 2).sum_comp, Fintype.sum_prod_type]
+      simp only [boolPoint_msb_consIdx]
+      refine Finset.sum_congr rfl fun b _ => ?_
+      rw [sum_boolPoint_msb (fun y => G (Fin.cons (bitVal b) y))]
+      refine Finset.sum_congr rfl fun f _ => congrArg G ?_
+      funext i
+      refine Fin.cases rfl (fun i => rfl) i
 
 /-- **Multilinear interpolation.** `p(x) = Σ_{a ∈ {0,1}^n} χ_a(x) · p(a)`. -/
-theorem eval_eq_sum_chi {n : ℕ} (p : CPoly.CMvPolynomial n 𝔽)
+theorem eval_eq_sum_chi {𝔽 : Type*} [CommRing 𝔽] {n : ℕ} (p : CPoly.CMvPolynomial n 𝔽)
     (hp : ∀ i, CPoly.CMvPolynomial.degreeOf i p ≤ 1) (x : Fin n → 𝔽) :
     p.eval x = ∑ a, chi x a * p.eval (boolPoint_msb a) := by
-  classical
-  let Q : MvPolynomial (Fin n) 𝔽 := ∑ a : Fin (2 ^ n), C (p.eval (boolPoint_msb a)) *
-    ∏ i, (C (2 * boolPoint_msb a i - 1) * X i + C (1 - boolPoint_msb a i))
-  have hQ : ∀ y, eval y Q = ∑ a, chi y a * p.eval (boolPoint_msb a) := fun y => by
-    simp only [Q, map_sum, map_mul, map_prod, map_add, eval_C, eval_X, chi, eqf]
-    refine Finset.sum_congr rfl fun a _ => ?_
-    rw [mul_comm]
-    exact congrArg (· * _) (Finset.prod_congr rfl fun i _ => by ring)
-  have hdegQ : ∀ i, Q.degreeOf i ≤ 1 := fun i => by
-    refine (degreeOf_sum_le _ _ _).trans (Finset.sup_le fun a _ => ?_)
-    refine (degreeOf_C_mul_le _ _ _).trans ((degreeOf_prod_le _ _ _).trans
-      ((Finset.sum_le_sum (g := fun k => if i = k then 1 else 0) fun k _ => ?_).trans (by simp)))
-    exact (degreeOf_add_le _ _ _).trans (max_le ((degreeOf_C_mul_le _ _ _).trans
-      (degreeOf_X i k).le) (by rw [degreeOf_C]; exact Nat.zero_le _))
-  have hzero : CPoly.fromCMvPolynomial p - Q = 0 := by
-    refine eq_zero_of_eval_zero_at_prod_finset _ (fun _ => {0, 1}) (fun i => ?_) (fun y hy => ?_)
-    · rw [Finset.card_pair zero_ne_one]
-      refine Nat.lt_succ_of_le ((degreeOf_sub_le _ _ _).trans (max_le ?_ (hdegQ i)))
-      have h := congrFun (CPoly.degreeOf_equiv (S := 𝔽) (p := p)) i
-      exact h ▸ hp i
-    · rw [map_sub, ← CPoly.eval_equiv, hQ, sum_chi_bool y (fun i => by simpa using hy i) (fun z => p.eval z), sub_self]
-  rw [CPoly.eval_equiv, sub_eq_zero.mp hzero, hQ]
+  simp only [chi, CPoly.eval_equiv]
+  rw [eval_eq_sum_bool_of_degreeOf_le_one _
+      (fun i => (congrFun (CPoly.degreeOf_equiv (S := 𝔽) (p := p)) i) ▸ hp i) x,
+    sum_boolPoint_msb (fun y => (∏ i, eqf (x i) (y i)) * eval y (CPoly.fromCMvPolynomial p))]
+  refine Finset.sum_congr rfl fun b _ => congrArg (· * _) (Finset.prod_congr rfl fun i _ => ?_)
+  rcases Fin.exists_fin_two.mp ⟨b i, rfl⟩ with h | h <;> simp [h, eqf, bitVal]
 
 end SumcheckProtocol.EvalRef
