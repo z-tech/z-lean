@@ -39,6 +39,44 @@ theorem exists_iff (e : Encoding R R') (x : X') : (∃ w, R' x w) ↔ ∃ z, R (
 
 end Encoding
 
+/-- **Relation-encoding contract.** `R'`, the relation of an encoded (padded, reindexed or
+homogenised) instance, decides `R` on the decoded witness for EVERY witness `w'` of the encoded
+instance (no honest-encoding assumption); the statement map is injective, so the original public
+input is bound by the encoded one; `dec` inverts honest encoding. -/
+structure BindingEncoding {S W S' W' : Type} (R : S → W → Prop) (R' : S' → W' → Prop) where
+  stmt : S → S'
+  enc : W → W'
+  dec : W' → W
+  stmt_inj : Function.Injective stmt
+  dec_enc : ∀ w, dec (enc w) = w
+  iff : ∀ x w', R' (stmt x) w' ↔ R x (dec w')
+
+namespace BindingEncoding
+
+variable {S W S' W' : Type} {R : S → W → Prop} {R' : S' → W' → Prop} (e : BindingEncoding R R')
+
+/-- Honest direction. -/
+theorem of_rel {x : S} {w : W} (h : R x w) : R' (e.stmt x) (e.enc w) :=
+  (e.iff x _).2 (by rwa [e.dec_enc])
+
+/-- Extraction direction: ANY witness of the encoded instance decodes to a witness of the original
+one for the SAME public input. -/
+theorem dec_rel {x : S} {w' : W'} (h : R' (e.stmt x) w') : R x (e.dec w') :=
+  (e.iff x w').1 h
+
+/-- A bound statement and total witness decoder instantiate the protocol pullback. -/
+def toEncoding : Encoding R' R where
+  stmt := e.stmt
+  encode _ := e.enc
+  decode _ := e.dec
+  complete _ _ := e.of_rel
+  sound _ _ := e.dec_rel
+
+theorem exists_iff (x : S) : (∃ w, R x w) ↔ ∃ w', R' (e.stmt x) w' :=
+  e.toEncoding.exists_iff x
+
+end BindingEncoding
+
 /-- A conditional probability does not decrease when the event is enlarged. -/
 theorem condProb_mono {Ω : Type} [Fintype Ω] {event event' cond : Ω → Bool}
     (h : ∀ ω, event ω = true → event' ω = true) : condProb event cond ≤ condProb event' cond := by
