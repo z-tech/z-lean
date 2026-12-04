@@ -1,5 +1,5 @@
 import VectorCommitment.Src.Merkle.SeparatedForest
-import VectorCommitment.Contract
+import VectorCommitment.Contract.Basic
 
 namespace SeparatedForest
 namespace Contract
