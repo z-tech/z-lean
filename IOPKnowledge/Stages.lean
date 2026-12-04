@@ -62,6 +62,30 @@ theorem Application.refine {R D : Type} [Fintype R] (decoder : Option D)
     have sound : prob outcome ≤ a.row.error := a.row.sound a.state a.message (invalid d h)
     exact (IOPKnowledge.Conditioning.prob_mono incl).trans (reindex.le.trans (sound.trans (bound d h)))
 
+/-- A test against two committed objects fixes both decoded values before the
+challenge. Any accepting wire trace supplies those same two values. -/
+theorem Application.testPair {R C A B : Type} [Fintype R] [Fintype C]
+    (coin : R ≃ C) (left : Option A) (right : Option B) (event : R → Bool)
+    (test : A → B → C → Bool) {budget : ℚ} (nonneg : 0 ≤ budget)
+    (sound : ∀ a b, left = some a → right = some b → prob (test a b) ≤ budget)
+    (included : ∀ r, event r = true →
+      ∃ a b, left = some a ∧ right = some b ∧ test a b (coin r) = true) :
+    prob event ≤ budget := by
+  cases hl : left with
+  | none =>
+    apply IOPKnowledge.Conditioning.prob_le_of_false _ nonneg
+    exact fun r => Bool.eq_false_iff.mpr fun hr => by simpa [hl] using (included r hr)
+  | some a =>
+    cases hr : right with
+    | none =>
+      apply IOPKnowledge.Conditioning.prob_le_of_false _ nonneg
+      exact fun r => Bool.eq_false_iff.mpr fun he => by simpa [hr] using (included r he)
+    | some b =>
+      have h : ∀ r, event r = true → test a b (coin r) = true := fun r he => by
+        simpa [hl, hr] using (included r he)
+      exact (IOPKnowledge.Conditioning.prob_mono h).trans
+        ((IOPKnowledge.Conditioning.prob_comp_equiv coin (test a b)).le.trans (sound a b hl hr))
+
 inductive Block : Claim → Claim → Type 1 where
   | skip (A : Claim) : Block A A
   | atom {A B} : Reduction A B → Block A B
