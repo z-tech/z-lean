@@ -4,3 +4,4 @@ import VectorCommitment.Tests.SchemeTests
 import VectorCommitment.Tests.TraitTests
 import VectorCommitment.Tests.SeparatedForestTests
 import VectorCommitment.Tests.SeparatedForestBlake3
+import VectorCommitment.Examples.DraftDirectBinding

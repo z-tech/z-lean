@@ -8,6 +8,9 @@
 
 ### Added
 
+- Added optional adversary-only binding budgets, two-stage opening privacy, and honest-execution cost and byte bounds, with a comparison to commit.golf.
+- Added a vector-commitment contract, a proved direct Merkle example, a completeness theorem for the salted leaf construction, and an adapter connecting the separated forest’s checks to the contract.
+
 - Ported the per-key typed randomness API and adaptive random-oracle collision proof from ajhavlin’s PR #31. The separated forest now has a collision-extraction lemma for two conflicting traced paths.
 
 - Added a salted Merkle forest with per-vertex separators, batched openings across unequal trees, and a byte-level opening verifier behind the vector-commitment interfaces. Tests include BLAKE3 vectors generated with Rust.

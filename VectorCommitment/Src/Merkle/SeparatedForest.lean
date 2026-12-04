@@ -1,4 +1,5 @@
 import VectorCommitment.Src.Trait
+import VectorCommitment.Src.Merkle.Separator
 
 /-! Based binary Merkle forests for row oracles. Each tree is a separate draft instance
 with its own session ID. The public layout orders the roots and assigns global positions.
@@ -20,19 +21,15 @@ structure Profile (rowBytes digestBytes : Nat) where
   leafHash : List UInt8 → Bytes digestBytes
   nodeHash : List UInt8 → Bytes digestBytes
 
-private def be (width value : Nat) : List UInt8 :=
-  (List.range width).reverse.map fun i => UInt8.ofNat (value / 256 ^ i)
-
-/-- Draft λ = 128 profile, using big-endian fields and one-based vertex indices.
-Depth < 64 ensures every index of a perfect binary tree fits the 64-bit field. -/
-def separator (pid sid : Id) (level index children : Nat) : List UInt8 :=
-  pid.toList ++ sid.toList ++ be 2 level ++ be 8 index ++ be 1 children
+/-- The shared draft separator used by both the forest and the single-tree leaf layer. -/
+abbrev separator := MerkleDraft.separator
 
 @[simp] theorem separator_length (pid sid : Id) (level index children : Nat) :
-    (separator pid sid level index children).length = 75 := by
-  simp [separator, be]
+    (separator pid sid level index children).length = 75 :=
+  MerkleDraft.separator_length ..
 
-private def valid (trees : List TreeSpec) : Bool :=
+/-- The public forest has a unique session identifier per tree and encodable depths. -/
+def valid (trees : List TreeSpec) : Bool :=
   !trees.isEmpty && (trees.map TreeSpec.sid).Nodup && trees.all (·.depth < 64)
 
 def capacity (trees : List TreeSpec) := (trees.map fun t => 2 ^ t.depth).sum
@@ -92,7 +89,8 @@ structure Opening (d : Nat) where
   siblings : List (Bytes d)
 deriving Inhabited
 
-private def queriesOK (qs : List Nat) (n : Nat) : Bool :=
+/-- Canonical global query indices for a forest of the given capacity. -/
+def queriesOK (qs : List Nat) (n : Nat) : Bool :=
   qs.Pairwise (· < ·) && qs.all (· < n)
 
 private def localQs (qs : List Nat) (offset n : Nat) :=
@@ -190,7 +188,8 @@ class Parameters (tag : Type) (r d : outParam Nat) where
 /-- Distinct type for each consuming protocol and row/digest-width combination. -/
 inductive Scheme (tag : Type) (r d : Nat) where | mk
 
-private def commitWith (p : Profile r d) (rows : List (Bytes r)) (salts : Array Salt) :
+/-- Result encoding used by the generic vector-commitment instance. -/
+def commitWith (p : Profile r d) (rows : List (Bytes r)) (salts : Array Salt) :
     Option (List (Bytes d)) × Option (State d) :=
   if rows.length != capacity p.trees then (none, none) else
     match commit p rows.toArray salts with
