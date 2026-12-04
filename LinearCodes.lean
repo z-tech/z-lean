@@ -31,3 +31,8 @@ import LinearCodes.ReedSolomonSoundness
 import LinearCodes.MCA.RS.Submodule
 import LinearCodes.MCA.RS.ArrayBridge
 import LinearCodes.MCA.RS.MCABound
+import LinearCodes.NovelBasis
+import LinearCodes.NovelBasisDegree
+import LinearCodes.NovelBasisFFT
+import LinearCodes.Uniform
+import LinearCodes.SuffixMask
