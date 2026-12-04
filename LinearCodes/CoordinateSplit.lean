@@ -36,6 +36,16 @@ theorem sum_supported {I X M : Type*} [Fintype I] [Fintype X] [AddCommMonoid M]
   intro x _ hx
   exact outside x (fun i hi => hx (Finset.mem_map.mpr ⟨i, Finset.mem_univ _, hi⟩))
 
+/-- Subtracting the encoded padding leaves only the coordinates outside the pad image. -/
+theorem cancel_image {I X : Type*} [Fintype I] [Fintype X] (e : I ↪ X)
+    (v v' g : X → F) (p p' : I → F) (inside : ∀ i, v (e i) = p i ∧ v' (e i) = p' i)
+    (outside : ∀ x, (∀ i, e i ≠ x) → v x = v' x) :
+    (∑ x, v x * g x) - ∑ i, p i * g (e i) = (∑ x, v' x * g x) - ∑ i, p' i * g (e i) := by
+  have h := sum_supported e (fun x => (v x - v' x) * g x)
+    (fun x hx => by rw [outside x hx, sub_self, zero_mul])
+  simp only [fun i => (inside i).1, fun i => (inside i).2, sub_mul, Finset.sum_sub_distrib] at h
+  linear_combination h
+
 /-- Sum on the same finite window in either coordinate system. Both ends are
 allowed to overhang, including a window lying entirely outside the vector. -/
 theorem sum_window {M : Type*} [AddCommMonoid M] (n w off : ℕ) (f : Fin n → Fin w → M) :
