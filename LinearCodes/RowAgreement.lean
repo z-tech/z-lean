@@ -40,6 +40,22 @@ theorem map_le {K B : Type*} [Fintype K] [DecidableEq B]
   simp only [count_eq_hamming]
   exact hammingDist_comp_le_hammingDist f
 
+/-- Separation at every interleaving width is precisely ordinary codeword separation.
+One differing message column witnesses the lower bound at every positive width. -/
+theorem separated_iff (enc : M → I → A) (k : ℕ) :
+    (∀ w (v v' : Fin w → M), v ≠ v' →
+      k < (errors (fun i j => enc (v j) i) (fun i j => enc (v' j) i)).card) ↔
+    ∀ a b, a ≠ b → k < hammingDist (enc a) (enc b) := by
+  constructor
+  · intro sep a b ne
+    have h := sep 1 (fun _ => a) (fun _ => b) (fun eq => ne (congrFun eq 0))
+    simpa [errors, hammingDist] using h
+  · intro sep w v v' ne
+    obtain ⟨c, hc⟩ := Function.ne_iff.mp ne
+    rw [count_eq_hamming]
+    exact (sep _ _ hc).trans_le (hammingDist_comp_le_hammingDist
+      (x := fun i j => enc (v j) i) (y := fun i j => enc (v' j) i) (fun _ row => row c))
+
 theorem unique {r : ℕ} {enc : M → I → J → A}
     (separated : ∀ m n, m ≠ n → 2*r < (errors (enc m) (enc n)).card)
     {x : I → J → A} {a b : M} (ha : (errors (enc a) x).card ≤ r)
