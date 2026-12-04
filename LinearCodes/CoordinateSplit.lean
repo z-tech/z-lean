@@ -1,4 +1,5 @@
 import Mathlib.LinearAlgebra.Pi
+import LinearCodes.SuffixMask
 import Mathlib.Data.Fintype.BigOperators
 
 namespace LinearCodes.CoordinateSplit
@@ -23,5 +24,33 @@ theorem atPad (s : S → F) (p : P → F) (i : P) :
 theorem sum_coords {M : Type*} [AddCommMonoid M] [Fintype S] [Fintype P] [Fintype X] (f : X → M) :
     ∑ i, f i = (∑ s, f (layout (.inl s))) + ∑ p, f (layout (.inr p)) := by
   rw [← layout.sum_comp, Fintype.sum_sum_type]
+
+/-- An embedded set of coordinates supports the whole sum if its complement
+vanishes. This works for arbitrary noncontiguous layouts. -/
+theorem sum_supported {I X M : Type*} [Fintype I] [Fintype X] [AddCommMonoid M]
+    (e : I ↪ X) (v : X → M) (outside : ∀ x, (∀ i, e i ≠ x) → v x = 0) :
+    ∑ x, v x = ∑ i, v (e i) := by
+  classical
+  rw [← Finset.sum_map]
+  apply (Finset.sum_subset (Finset.subset_univ _) ?_).symm
+  intro x _ hx
+  exact outside x (fun i hi => hx (Finset.mem_map.mpr ⟨i, Finset.mem_univ _, hi⟩))
+
+/-- Sum on the same finite window in either coordinate system. Both ends are
+allowed to overhang, including a window lying entirely outside the vector. -/
+theorem sum_window {M : Type*} [AddCommMonoid M] (n w off : ℕ) (f : Fin n → Fin w → M) :
+    (∑ i : Fin n, if h : off ≤ i.val ∧ i.val < off+w then f i ⟨i.val-off, by omega⟩ else 0) =
+    ∑ j : Fin w, if h : off+j.val < n then f ⟨off+j.val,h⟩ j else 0 := by
+  let entries (i : Fin n) (j : Fin w) := if i.val = off+j.val then f i j else 0
+  have left (i : Fin n) : (∑ j, entries i j) =
+      (if h : off ≤ i.val ∧ i.val < off+w then f i ⟨i.val-off, by omega⟩ else 0) := by
+    by_cases h : off ≤ i.val
+    · have eq (j : Fin w) : i.val = off+j.val ↔ j.val = i.val-off := by omega
+      simp only [entries, eq, SuffixMask.sum_ite_val_eq]
+      split_ifs <;> first | rfl | omega
+    · simp [entries, h, show ∀ j : Fin w, i.val ≠ off+j.val by intro j; omega]
+  simp_rw [← left]
+  rw [Finset.sum_comm]
+  exact Finset.sum_congr rfl fun j _ => SuffixMask.sum_ite_val_eq _ _
 
 end LinearCodes.CoordinateSplit
