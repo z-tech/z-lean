@@ -20,35 +20,46 @@ structure Reduction (A B : Claim) where
   sound : ∀ s m, A.valid s = false →
     @prob Rand finite (fun r => B.valid (advance s m r)) ≤ error
 
-/-- Refine a certified transition to a wire transcript. The prefix decoder is fixed before
-the fresh challenge. Failed decoding forces rejection. The wire challenge may be reindexed
-by any equivalence, which preserves its uniform law. -/
-theorem Reduction.refine {A B : Claim} (row : Reduction A B) {R D : Type} [Fintype R]
-    (coin : R ≃ row.Rand) (decoder : Option D) (state : D → A.State) (message : D → row.Msg)
-    (event : R → Bool) (input : ∀ d, decoder = some d → A.valid (state d) = false)
-    (output : ∀ r, event r = true → ∃ d, decoder = some d ∧
-      B.valid (row.advance (state d) (message d) (coin r)) = true) :
-    prob event ≤ row.error := by
+/-- A fixed prefix selects a reduction, its input state and the next prover message.
+Only its challenge is sampled by the wire experiment. -/
+structure Application (R : Type) where
+  {input output : Claim}
+  row : Reduction input output
+  state : input.State
+  message : row.Msg
+  coin : R ≃ row.Rand
+
+def Application.accept {R} (a : Application R) (r : R) : Bool :=
+  a.output.valid (a.row.advance a.state a.message (a.coin r))
+
+/-- Instantiate the transition after decoding the prefix. Its state space, challenge codec,
+message and error may all depend on the decoded value. -/
+theorem Application.refine {R D : Type} [Fintype R] (decoder : Option D)
+    (step : D → Application R) (event : R → Bool) {budget : ℚ} (nonneg : 0 ≤ budget)
+    (bound : ∀ d, decoder = some d → (step d).row.error ≤ budget)
+    (invalid : ∀ d, decoder = some d → (step d).input.valid (step d).state = false)
+    (included : ∀ r, event r = true → ∃ d, decoder = some d ∧ (step d).accept r = true) :
+    prob event ≤ budget := by
   classical
-  letI := row.finite
   cases h : decoder with
   | none =>
-    apply IOPKnowledge.Conditioning.prob_le_of_false _ row.nonneg
+    apply IOPKnowledge.Conditioning.prob_le_of_false _ nonneg
     intro r
     apply Bool.eq_false_iff.mpr
     intro hr
-    obtain ⟨d, hd, _⟩ := output r hr
+    obtain ⟨d, hd, _⟩ := included r hr
     simp [h] at hd
   | some d =>
-    let accept := fun r => B.valid (row.advance (state d) (message d) r)
-    have incl : ∀ r, event r = true → accept (coin r) = true := by
+    let a := step d
+    let inst := a.row.finite
+    have incl : ∀ r, event r = true → a.accept r = true := by
       intro r hr
-      obtain ⟨d', hd, ok⟩ := output r hr
+      obtain ⟨d', hd, ok⟩ := included r hr
       cases (Option.some.inj (h.symm.trans hd))
       exact ok
     exact (IOPKnowledge.Conditioning.prob_mono incl).trans
-      ((IOPKnowledge.Conditioning.prob_comp_equiv coin accept).le.trans
-        (row.sound _ _ (input _ h)))
+      ((IOPKnowledge.Conditioning.prob_comp_equiv a.coin _).le.trans
+        ((a.row.sound _ _ (invalid d h)).trans (bound d h)))
 
 inductive Block : Claim → Claim → Type 1 where
   | skip (A : Claim) : Block A A
