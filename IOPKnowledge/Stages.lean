@@ -57,9 +57,10 @@ theorem Application.refine {R D : Type} [Fintype R] (decoder : Option D)
       obtain ⟨d', hd, ok⟩ := included r hr
       cases (Option.some.inj (h.symm.trans hd))
       exact ok
-    exact (IOPKnowledge.Conditioning.prob_mono incl).trans
-      ((IOPKnowledge.Conditioning.prob_comp_equiv a.coin _).le.trans
-        ((a.row.sound _ _ (invalid d h)).trans (bound d h)))
+    let outcome := fun r => a.output.valid (a.row.advance a.state a.message r)
+    have reindex := IOPKnowledge.Conditioning.prob_comp_equiv a.coin outcome
+    have sound : prob outcome ≤ a.row.error := a.row.sound a.state a.message (invalid d h)
+    exact (IOPKnowledge.Conditioning.prob_mono incl).trans (reindex.le.trans (sound.trans (bound d h)))
 
 inductive Block : Claim → Claim → Type 1 where
   | skip (A : Claim) : Block A A
