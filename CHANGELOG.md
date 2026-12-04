@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Documentation
+
+- The README now guides proof authors to the existing vector-commitment interface and Merkle opening theorems, with their tree-shape and hash assumptions.
+
 ### Added
 
 - `IOPKnowledge` packages an ideal public-coin IOP contract, a first-message extractor, and a theorem deriving round-by-round knowledge soundness from a claim chain. The two-round example supplies the decoder, terminal argument, and error bounds.
