@@ -8,6 +8,8 @@
 
 ### Added
 
+- Ported the per-key typed randomness API and adaptive random-oracle collision proof from ajhavlin’s PR #31. The separated forest now has a collision-extraction lemma for two conflicting traced paths.
+
 - Added a salted Merkle forest with per-vertex separators, batched openings across unequal trees, and a byte-level opening verifier behind the vector-commitment interfaces. Tests include BLAKE3 vectors generated with Rust.
 
 - `IOPKnowledge` packages an ideal public-coin IOP contract, a first-message extractor, and a theorem deriving round-by-round knowledge soundness from a claim chain. The two-round example supplies the decoder, terminal argument, and error bounds.

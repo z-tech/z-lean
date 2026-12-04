@@ -35,13 +35,30 @@ def separator (pid sid : Id) (level index children : Nat) : List UInt8 :=
 private def valid (trees : List TreeSpec) : Bool :=
   !trees.isEmpty && (trees.map TreeSpec.sid).Nodup && trees.all (·.depth < 64)
 
-private def capacity (trees : List TreeSpec) := (trees.map fun t => 2 ^ t.depth).sum
+def capacity (trees : List TreeSpec) := (trees.map fun t => 2 ^ t.depth).sum
+
+/-- Bytes submitted for one vertex: a fixed separator and two fixed-width fields. -/
+def vertexInput (sep : List UInt8) (a : Bytes x) (b : Bytes y) : List UInt8 :=
+  sep ++ (a.toList ++ b.toList)
+
+theorem vertexInput_inj (sep : List UInt8) {a a' : Bytes x} {b b' : Bytes y}
+    (h : vertexInput sep a b = vertexInput sep a' b') : a = a' ∧ b = b' := by
+  have h' := List.append_cancel_left h
+  have hlen : a.toList.length = a'.toList.length := by simp
+  exact ⟨Vector.toList_inj.mp (List.append_inj_left h' hlen),
+    Vector.toList_inj.mp (List.append_inj_right h' hlen)⟩
+
+def parentInput (p : Profile r d) (t : TreeSpec) (level i : Nat) (a b : Bytes d) :=
+  vertexInput (separator p.pid t.sid level (i+1) 2) a b
+
+def leafInput (p : Profile r d) (t : TreeSpec) (i : Nat) (row : Bytes r) (salt : Salt) :=
+  vertexInput (separator p.pid t.sid t.depth (i+1) 1) row salt
 
 private def parent (p : Profile r d) (t : TreeSpec) (level i : Nat) (a b : Bytes d) :=
-  p.nodeHash (separator p.pid t.sid level (i+1) 2 ++ a.toList ++ b.toList)
+  p.nodeHash (parentInput p t level i a b)
 
 private def leaf (p : Profile r d) (t : TreeSpec) (i : Nat) (row : Bytes r) (salt : Salt) :=
-  p.leafHash (separator p.pid t.sid t.depth (i+1) 1 ++ row.toList ++ salt.toList)
+  p.leafHash (leafInput p t i row salt)
 
 private def levels (p : Profile r d) (t : TreeSpec) : Nat → Array (Bytes d) → List (Array (Bytes d))
   | 0, xs => [xs]
@@ -166,19 +183,17 @@ def checkBytes (p : Profile r d) (roots : List (Bytes d)) (qs : List Nat)
   let some (siblings, []) := readMany d (tail.length / d) tail | return false
   return check p roots qs rows ⟨salts, siblings⟩)
 
-/-- Public parameters are fixed by a protocol instance. Seed expansion belongs to
-the caller. No entropy or hiding guarantee follows from this interface. -/
+/-- Default public profile for this protocol instance. -/
 class Parameters (tag : Type) (r d : outParam Nat) where
   profile : Profile r d
-  saltAt : UInt64 → Nat → Salt
 
 /-- Distinct type for each consuming protocol and row/digest-width combination. -/
 inductive Scheme (tag : Type) (r d : Nat) where | mk
 
-private def commitWith (p : Profile r d) (rows : List (Bytes r)) (saltAt : Nat → Salt) :
+private def commitWith (p : Profile r d) (rows : List (Bytes r)) (salts : Array Salt) :
     Option (List (Bytes d)) × Option (State d) :=
   if rows.length != capacity p.trees then (none, none) else
-    match commit p rows.toArray (Array.ofFn fun i : Fin rows.length => saltAt i) with
+    match commit p rows.toArray salts with
     | some (roots, st) => (some roots, some st)
     | none => (none, none)
 
@@ -199,15 +214,12 @@ instance [cfg : Parameters tag r d] : VectorCommitment (Scheme tag r d) where
   Proof := Option (Opening d)
   setup _ _ _ := cfg.profile
   trim p _ _ := (p, p)
-  commit p rows := commitWith p rows (fun _ => default)
+  commit p rows := commitWith p rows (Array.replicate rows.length default)
   «open» p _ _ qs _ st := st.bind (fun s => openRows p s qs)
   check := verifyWith
 
 instance [cfg : Parameters tag r d] : HidingVectorCommitment (Scheme tag r d) where
-  setup_hiding _ _ _ := cfg.profile
-  trim_hiding p _ _ := (p, p)
-  commit_hiding p rows seed := commitWith p rows (cfg.saltAt seed.down)
-  open_hiding p _ _ qs _ st := st.bind (fun s => openRows p s qs)
-  check_hiding := verifyWith
+  Randomness p := Vector Salt (capacity p.trees)
+  commit_hiding p rows salts := commitWith p rows salts.toArray
 
 end SeparatedForest

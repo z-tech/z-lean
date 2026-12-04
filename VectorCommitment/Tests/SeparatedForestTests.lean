@@ -44,19 +44,19 @@ example : test = true := by native_decide
 private inductive Client where | mk
 private instance : Parameters Client 1 4 where
   profile := profile
-  saltAt seed i := fill 16 (seed.toUInt8 + UInt8.ofNat i)
 
 private abbrev VC := Scheme Client 1 4
 
 private def viaInterface : Bool := (_root_.Id.run do
   let qs := [0, 1, 5]
   let vals : List (Bytes 1) := qs.map (fun i => rows[i]!)
-  let pp := HidingVectorCommitment.setup_hiding (V := VC) 6 3 ⟨0⟩
-  let (ck, vk) := HidingVectorCommitment.trim_hiding (V := VC) pp 6 3
-  let (root, st) := HidingVectorCommitment.commit_hiding (V := VC) ck rows.toList ⟨16⟩
-  let op := HidingVectorCommitment.open_hiding (V := VC) ck rows.toList root qs vals st
+  let pp := VectorCommitment.setup (V := VC) 6 3 ⟨0⟩
+  let (ck, vk) := VectorCommitment.trim (V := VC) pp 6 3
+  let (root, st) := HidingVectorCommitment.commit_hiding (V := VC) ck rows.toList
+    (Vector.ofFn (fun i => fill 16 (UInt8.ofNat (16+i.val))))
+  let op := VectorCommitment.«open» (V := VC) ck rows.toList root qs vals st
   let some (expected, _) := commit profile rows salts | return false
-  return @BEq.beq (Option (List (Bytes 4))) _ root (some expected) && HidingVectorCommitment.check_hiding (V := VC) vk root qs vals op)
+  return @BEq.beq (Option (List (Bytes 4))) _ root (some expected) && VectorCommitment.check (V := VC) vk root qs vals op)
 
 example : viaInterface = true := by native_decide
 

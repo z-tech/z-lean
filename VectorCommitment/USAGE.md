@@ -122,8 +122,8 @@ Use `check` for typed openings or `checkBytes` for a length-delimited payload.
 `openingBytes` serializes all queried rows, then all their salts, then the missing
 siblings in tree order, bottom-up and left-to-right. Unqueried trees contribute no bytes.
 `Scheme` exposes these operations through the existing VC interfaces. Its deterministic
-commit uses zero salts. For applications with their own entropy source, use the explicit
-salt input. The seed-based interface delegates expansion to the caller.
+commit uses zero salts. The hiding commit takes an explicit vector of 16-byte salts whose length is the
+capacity of the public forest. Applications supply their own randomness source.
 
 Each hash input starts with a 75-byte separator. The fields in order are a 32-byte
 protocol ID, 32-byte tree session ID, 2-byte level, 8-byte one-based index within
@@ -138,3 +138,13 @@ digests over the complete separated input. The [fixture generator](Tests/fixture
 `blake3` crate at version 1.8.5 and emits the ten digests in leaf-up order. These bytes define a new profile for Zook integration. Existing
 Zook roots use a different hash input. Binding, hiding, and a general completeness
 theorem for the separated forest remain proof obligations.
+
+
+The [adaptive oracle bound](Properties/Probability/AdaptiveCollision.lean) ports
+ajhavlin’s PR #31 proof to an oracle over serialized byte strings. For at most
+`q` distinct inputs and uniform κ-bit answers, the probability of a collision is
+at most `q(q−1)/2^(κ+1)`. The [separated path lemma](Properties/Lemmas/SeparatedPath.lean)
+shows that two recorded paths opening different rows at the same position under one
+root contain a collision. Applying the bound to the forest requires proving that the
+batch verifier records such a path for each queried row and accounting for all oracle
+queries by the adversary and both verification runs.
