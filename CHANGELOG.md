@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Documentation
+
+- The README now guides proof authors to the existing vector-commitment interface and Merkle opening theorems, with their tree-shape and hash assumptions.
+
+### Added
+
+- `IOPKnowledge` packages an ideal public-coin IOP contract, a first-message extractor, and a theorem deriving round-by-round knowledge soundness from a claim chain. The two-round example supplies the decoder, terminal argument, and error bounds.
+- Sumcheck gains a compressed round-message codec, polynomial agreement and degree lemmas, and a partial reduction for causal provers. The Boolean-cube inner-product instance bounds the probability that a false claim passes the first *k* round checks and reaches the true residual claim by `2k / |F|` for multilinear inputs.
+- Query-locality lemmas, joint-distribution lemmas, uniform-mask laws, folding operations, and characteristic-two suffix-mask identities support oracle and privacy proofs.
+- The novel polynomial basis now has degree and forward-transform correctness theorems, including agreement with the encoder on zero-extended messages.
+
 ## 2026-11-27 — Computable evaluation-form verifier
 
 ### Added

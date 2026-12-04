@@ -9,6 +9,12 @@ lean_lib «SumcheckProtocol» where
 
 lean_lib «InteractiveProtocol» where
 
+lean_lib «IOPKnowledge» where
+
+-- Standalone usage example for `IOPKnowledge` (built in CI; not pulled in by the umbrella).
+lean_lib «IOPKnowledgeExample» where
+  roots := #[`IOPKnowledge.Example]
+
 @[default_target]
 lean_lib «LinearCodes» where
 

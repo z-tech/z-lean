@@ -7,4 +7,5 @@ import SumcheckProtocol.Properties.EvalFormVerifier
 import SumcheckProtocol.Tests
 import SumcheckProtocol.IP.InteractiveProtocol
 import SumcheckProtocol.IP.InnerProduct
+import SumcheckProtocol.IP.InnerProductReduction
 import SumcheckProtocol.IP.SharpSAT

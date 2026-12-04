@@ -1,18 +1,35 @@
-# sumcheck-lean4
+# z-lean
 
-A Lean 4 monorepo with two formalised sub-projects: the **sumcheck
-protocol** and the **BCGM25 mutual-correlated-agreement (MCA)
-framework** for linear codes (with a runnable Reed-Solomon encoder
-backing it).
+Lean 4 libraries for formalizing interactive proof systems, sumcheck, linear codes, and vector commitments.
 
-## What you import
+## Choose a component by proof goal
+
+Use the module in the middle column as a Lean import. Each link opens the definitions and theorem statements, including the hypotheses a protocol instance must discharge.
+
+| I want to prove… | Import | Where to start |
+|---|---|---|
+| My public-coin IOP satisfies a security contract | [`IOPKnowledge.Contract`](IOPKnowledge/Contract.lean) | Define the statement–witness relation and an `IOP`. Use `IOP.Fulfils` to see the completeness, knowledge soundness, privacy, and query obligations together. |
+| My round checks imply knowledge soundness | [`IOPKnowledge.ClaimChain`](IOPKnowledge/ClaimChain.lean) | Supply a first-message decoder, a predicate on transcript prefixes, a terminal argument, and per-round error bounds. The [worked two-round proof](IOPKnowledge/Example.lean) shows how they fit together. |
+| A verifier decision depends only on the oracle answers it reads | [`IOPKnowledge.Query`](IOPKnowledge/Query.lean) | Use the read-set and answer-table lemmas for your verifier’s query program. |
+| My verifier checks selected entries of a committed vector | [`VectorCommitment.Src.Trait`](VectorCommitment/Src/Trait.lean) | Use `VectorCommitment` for commit, open, and check operations. If the proof needs position binding, state that security assumption separately using [`HasPositionBinding`](VectorCommitment/Src/Security/PositionBinding.lean). |
+| Honest Merkle openings verify | [`VectorCommitment.Properties.Theorems.Completeness`](VectorCommitment/Properties/Theorems/Completeness.lean) | Apply `MerkleCommitment.mt_completeness` to a perfect binary tree with a power-of-two leaf count, one message entry per leaf, and in-range queries with matching values. The [Merkle instance](VectorCommitment/Src/Merkle/Instance.lean) exposes the scheme through the vector-commitment interface. |
+| Two accepted Merkle openings at one position must agree | [`VectorCommitment.Properties.Theorems.Binding`](VectorCommitment/Properties/Theorems/Binding.lean) | `MerkleCommitment.mt_binding` assumes injective leaf and node hashes and equal authentication-path lengths for the two singleton openings under the same root. The [random-oracle binding instance](VectorCommitment/Properties/Probability/Instances/BindingROM.lean) still has open proof obligations for the cryptographic probability bound. |
+| A sumcheck claim stays sound after just the first *k* rounds | [`IOPKnowledge.PartialReduction`](IOPKnowledge/PartialReduction.lean) | Use `adaptive_soundness` for a causal sequence of round messages. For a Boolean-cube inner product of multilinear polynomials, use [`SumcheckProtocol.IP.InnerProductReduction`](SumcheckProtocol/IP/InnerProductReduction.lean) for the specialized bound. |
+| My compressed sumcheck message reconstructs the honest round | [`IOPKnowledge.RoundCodec`](IOPKnowledge/RoundCodec.lean) | Use the running claim to recover the omitted coefficient. For agreement bounds on polynomial messages, use [`SumcheckProtocol.Properties.Lemmas.AgreementBridge`](SumcheckProtocol/Properties/Lemmas/AgreementBridge.lean). |
+| Masked answers have the same distribution for two witnesses | [`LinearCodes.Uniform`](LinearCodes/Uniform.lean) | Prove that your masks preserve the uniform law. Use [`IOPKnowledge.JointLaw`](IOPKnowledge/JointLaw.lean) to assemble conditional laws and carry equality through verifier postprocessing. |
+| My binary-field transform computes the intended encoding | [`LinearCodes.NovelBasisFFT`](LinearCodes/NovelBasisFFT.lean) | Apply `transform_eq_encode`, or `transform_zeroExtend_eq_encode` for a zero-extended message. |
+| I need the canonical sumcheck protocol or an RS distance bound | [`SumcheckProtocol`](SumcheckProtocol.lean) or [`LinearCodes`](LinearCodes.lean) | Choose the computable prover and verifier for canonical sumcheck, or the Reed–Solomon encoder and its distance and agreement theorems. See the library guides below. |
+
+To inspect the assumptions for a round-by-round proof, paste this into a Lean file in the project:
 
 ```lean
-import SumcheckProtocol     -- the sumcheck protocol
-import LinearCodes  -- LinearCode typeclass, Reed-Solomon, BCGM25 MCA framework
+import IOPKnowledge.Example
+
+#check IOPKnowledge.ClaimChain.knowledgeSoundWith_of_claimChain
+#print IOPKnowledge.Example.TwoRound.twoRound_knowledgeSound
 ```
 
-## The two sub-trees
+## Sumcheck and linear-code guides
 
 ### [`SumcheckProtocol/`](SumcheckProtocol/) — sumcheck protocol
 
