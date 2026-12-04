@@ -15,6 +15,15 @@ lean_lib «IOPKnowledge» where
 lean_lib «IOPKnowledgeExample» where
   roots := #[`IOPKnowledge.Example]
 
+-- Stage layer: compile a `StageProgram.Block` to a public-coin IOP and compose completeness,
+-- final-read laws and HVZK through `seq`/`foreach` (not pulled in by the umbrella).
+lean_lib «IOPKnowledgeStage» where
+  roots := #[`IOPKnowledge.Stage]
+
+-- Example clients of the stage layer (built in CI; not pulled in by any umbrella).
+lean_lib «IOPKnowledgeStageExamples» where
+  roots := #[`IOPKnowledge.Stage.Examples]
+
 @[default_target]
 lean_lib «LinearCodes» where
 
