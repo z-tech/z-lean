@@ -30,7 +30,8 @@ jobs:
           roots = [pathlib.Path("LinearCodes"),
                    pathlib.Path("Upstream"),
                    pathlib.Path("SumcheckProtocol"),
-                   pathlib.Path("InteractiveProtocol")]
+                   pathlib.Path("InteractiveProtocol"),
+                   pathlib.Path("IOPKnowledge")]
           sorry_offenders, axiom_offenders = [], []
           for root in roots:
               if not root.exists():
@@ -57,9 +58,13 @@ jobs:
           if failed:
               sys.exit(1)
           print("Clean: no proof-term `sorry`, no user-declared `axiom` in LinearCodes/, "
-                "Upstream/, SumcheckProtocol/, or InteractiveProtocol/.")
+                "Upstream/, SumcheckProtocol/, InteractiveProtocol/, or IOPKnowledge/.")
           PY
       - uses: leanprover/lean-action@v1
+      - name: Stage layer, its example clients, axiom audit and dead-code gate
+        run: |
+          lake build IOPKnowledgeStage IOPKnowledgeStageExamples
+          lake env lean scripts/StageAudit.lean
       - name: Encoder smoke check (native_decide on a fixed vector)
         run: |
           # The Reed-Solomon encoder is exercised end-to-end at build time

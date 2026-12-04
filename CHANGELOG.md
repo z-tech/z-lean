@@ -9,6 +9,7 @@
 ### Added
 
 - `IOPKnowledge.Stage` compiles a `StageProgram.Block` to a public-coin IOP. Round-by-round knowledge soundness comes from the rows' certificates. Completeness composes through `seq` and `foreach` with no index casts in client proofs. The read-all and query-round verifiers satisfy their final-read law by `rfl`. HVZK of a `seq` block follows from per-phase answer laws. Example clients (`IOPKnowledge.Stage.Examples`) cover fold tests, including the full contract for one of them, loops whose claim size changes per level, sumcheck against an abstract round-polynomial interface and for `MvPolynomial` and `CMvPolynomial`, one-query and `t`-query verifiers (the latter with the `SpotCheck` switch error), and one-time-pad HVZK for one and two phases.
+- CI builds the stage layer and its examples. It checks that their declarations use only the standard axioms and that every stage-layer declaration is reached from an example or allowlisted with a reason.
 
 - Added optional adversary-only binding budgets, two-stage opening privacy, and honest-execution cost and byte bounds, with a comparison to commit.golf.
 - Added a vector-commitment contract, a proved direct Merkle example, a completeness theorem for the salted leaf construction, and an adapter connecting the separated forest’s checks to the contract.

@@ -25,8 +25,12 @@ to `CLAUDE.md` for Claude-specific tooling.
   (v4.29.1 at time of writing). CompPoly pinned to a specific `rev`
   in [`lakefile.lean`](lakefile.lean) — bump deliberately.
 - CI rejects proof-term `sorry` and user-declared `axiom` across
-  `LinearCodes/`, `Upstream/`, `SumcheckProtocol/`, and
-  `InteractiveProtocol/`. See
+  `LinearCodes/`, `Upstream/`, `SumcheckProtocol/`,
+  `InteractiveProtocol/`, and `IOPKnowledge/`. It also builds the stage
+  layer and its examples and runs
+  [`scripts/StageAudit.lean`](scripts/StageAudit.lean): standard axioms
+  only, and every stage-layer declaration reached from an example or
+  allowlisted with a reason. See
   [`.github/workflows/lean_action_ci.yml`](.github/workflows/lean_action_ci.yml).
 - `native_decide` is allowed **only in `*/Tests/` directories**, where
   it backstops `#eval` oracle vectors. Any new `native_decide` outside
