@@ -106,9 +106,8 @@ scan. The main theorems (`knowledgeSoundWith_of_claimChain`, `round_reduction_pr
 `adaptive_soundness`, `compiled_knowledge`) depend only on `propext`, `Classical.choice` and
 `Quot.sound`.
 
-CI compiles the stage layer and its examples. It does not run `lake build IOPKnowledge`, so the
-modules that only the umbrella or the "Other modules" table reach are compiled by downstream
-users rather than by CI. To check them locally:
+CI compiles every module in this directory, including those the umbrella does not import, the
+standalone example and the stage-layer examples. To build them locally:
 
 ```bash
 lake build IOPKnowledge IOPKnowledgeExample IOPKnowledgeStage IOPKnowledgeStageExamples

@@ -53,16 +53,8 @@ What is not proved:
   proved to meet `VCContract.PositionBinding`.
 - **Distributional hiding.** `mt_privacy` is a `True` placeholder.
 
-What does not build on `main` (Lean v4.35.0, Mathlib `56a0058`):
+`ROADMAP.md` says only one `sorry` remains; that is out of date.
 
-- `Properties/Lemmas/CollisionLemma.lean` and `Properties/Probability/Collision.lean` fail to
-  compile after Mathlib API changes. The modules importing them also fail: the
-  `Properties/Probability/Instances/` files, `Properties/Theorems/Extractability.lean`, and the
-  `VectorCommitment` umbrella. `ROADMAP.md`'s claim that only one `sorry` remains predates this
-  and is out of date.
-
-CI does not build or scan this library. To build the parts that compile:
-
-```bash
-lake build VectorCommitment.Contract VectorCommitment.Tests VectorCommitment.Properties.Theorems.Binding
-```
+CI builds the whole library (`lake build VectorCommitment`). It does not scan it for `sorry`,
+because of the bounds above. `mt_binding`, `check_iff` and `mt_multi_extractability` depend only on
+Lean's standard axioms.

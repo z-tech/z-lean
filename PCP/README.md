@@ -18,4 +18,4 @@ and no probabilistic content in the class itself. No concrete PCP is provided.
 
 ## Status
 
-No `sorry`. CI does not build this library; `lake build PCP` builds it.
+No `sorry` and no user-declared `axiom`. CI builds the library and scans it.

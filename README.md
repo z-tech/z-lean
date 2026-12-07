@@ -67,9 +67,9 @@ import SumcheckProtocol
 
 ## Verification
 
-CI rejects any `sorry` or user-declared `axiom` in `IOPKnowledge`, `LinearCodes`, `Upstream`, `SumcheckProtocol`, and `InteractiveProtocol`. It compiles the default targets (`SumcheckProtocol`, `LinearCodes`, `Upstream`) and the `IOPKnowledge` stage layer with its examples. Modules of `IOPKnowledge` outside the stage layer are scanned but not compiled by CI; [`IOPKnowledge/README.md`](IOPKnowledge/README.md#status) says how to build them.
+CI builds every library and every `IOPKnowledge` module. It rejects any `sorry` or user-declared `axiom` in every library except `VectorCommitment`. Every theorem in those libraries is fully machine-checked.
 
-`VectorCommitment`, `Hasher`, `Kilian`, and `PCP` are neither scanned nor built by CI. In `VectorCommitment`, Merkle completeness and binding under injective hashes are proved, while the random-oracle probability bounds are stated but not yet proved. Parts of `VectorCommitment` and Kilian's soundness theorem do not currently compile; see [`VectorCommitment/README.md`](VectorCommitment/README.md#status) and [`Kilian/README.md`](Kilian/README.md#status).
+`VectorCommitment` is built but not scanned. Merkle completeness and binding under injective hashes are proved, while the random-oracle probability bounds are stated but not yet proved; see [`VectorCommitment/README.md`](VectorCommitment/README.md#status).
 
 ## Contributing
 

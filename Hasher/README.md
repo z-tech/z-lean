@@ -24,5 +24,4 @@ in [`VectorCommitment`](../VectorCommitment/).
 
 ## Status
 
-Definitions only; no theorems and no `sorry`. CI does not build this library; `lake build Hasher`
-builds it.
+Definitions only; no theorems and no `sorry`. CI builds the library and scans it.

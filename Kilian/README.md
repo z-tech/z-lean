@@ -42,9 +42,5 @@ No concrete instance is provided. In particular no Merkle tree is yet proved to 
 
 ## Status
 
-**`Properties/Theorem51.lean` does not compile on `main`** (Lean v4.35.0, Mathlib `56a0058`):
-two steps of the proof (lines 373 and 413) fail after Mathlib API changes. The rest of the
-library builds. The file has no `sorry`, but its docstring's statement that the theorem is fully
-proved holds again only once the proof is repaired.
-
-CI does not build this library; `lake build Kilian` builds it.
+No `sorry` and no user-declared `axiom`. `kilian_soundness` depends only on `propext`,
+`Classical.choice` and `Quot.sound`. CI builds the library and scans it.
