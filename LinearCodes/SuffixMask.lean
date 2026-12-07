@@ -6,8 +6,9 @@ import Mathlib.Tactic
 /-!
 # Suffix-selector masks for sumcheck
 
-Characteristic-two cube sums with arbitrary fixed prefixes, and their bit-indexed
-representation. These identities are independent of protocol schedules and coins.
+Cube sums with arbitrary fixed prefixes, and their bit-indexed representation.
+`cube_sufMask_gen` holds in every commutative ring when the summands after the bound
+prefix sum to zero over `{0, 1}`; `cube_sufMask` drops that requirement in characteristic two. These identities are independent of protocol schedules and coins.
 -/
 
 namespace LinearCodes.SuffixMask
@@ -125,6 +126,87 @@ theorem sum_ite_val_eq {M : Type*} [AddCommMonoid M] {μ : ℕ} (k : ℕ) (g : F
   · refine Finset.sum_eq_zero fun jj _ => ?_
     rw [ite_eq_right]
     intro e; exact h (e ▸ jj.isLt)
+
+/-! ### Every characteristic: summands that sum to zero over `{0, 1}` -/
+
+/-- **Cube sum of one suffix-selector summand**, every characteristic. Coordinates before `jj`
+that are free contribute `2` each, so summands after the bound prefix must sum to zero. -/
+theorem cube_term_gen {V : Type*} [Fintype V] [DecidableEq V] (v0 : V) (bit : V → F)
+    (hbit : ∀ f : F → F, ∑ v, f (bit v) = f 0 + f 1) {μ : ℕ} (k : ℕ) (t : Fin μ → F)
+    (s : Fin μ → F → F) (jj : Fin μ) (hz : k < jj.val → s jj 0 + s jj 1 = 0) :
+    ∑ c : Fin μ → V, (if ∀ i : Fin μ, i.val < k → c i = v0 then
+        s jj (cubePt k t bit c jj) * sufProd (cubePt k t bit c) jj else 0) =
+      (if jj.val < k then prefixTerm k t s jj else 0) +
+        (if jj.val = k then s jj 0 + s jj 1 else 0) := by
+  set φ : (i : Fin μ) → V → F := fun i v =>
+    (if i.val < k then (if v = v0 then (1 : F) else 0) else 1) *
+      (if i = jj then s jj (if i.val < k then t i else bit v)
+        else if jj.val < i.val then (if i.val < k then t i else bit v) else 1) with hφ
+  have step1 : ∀ c : Fin μ → V, (if ∀ i : Fin μ, i.val < k → c i = v0 then
+      s jj (cubePt k t bit c jj) * sufProd (cubePt k t bit c) jj else 0) = ∏ i, φ i (c i) := by
+    intro c
+    rw [← prod_selector, ← boole_mul, ind_eq_prod k v0, ← Finset.prod_mul_distrib]
+    rfl
+  rw [Finset.sum_congr rfl fun c _ => step1 c, ← Fintype.prod_sum φ]
+  have hfac : ∀ i : Fin μ, ∑ v : V, φ i v =
+      if i.val < k then (if i = jj then s jj (t i) else if jj.val < i.val then t i else 1)
+      else (if i = jj then s jj 0 + s jj 1 else if jj.val < i.val then 1 else 2) := by
+    intro i
+    by_cases hi : i.val < k
+    · simp only [hφ, hi, ite_true, boole_mul]
+      rw [Fintype.sum_ite_eq']
+    · simp only [hφ, hi, ite_false, one_mul]
+      rw [hbit (fun y => if i = jj then s jj y else if jj.val < i.val then y else 1)]
+      by_cases hij : i = jj
+      · simp [hij]
+      · by_cases hlt : jj.val < i.val
+        · simp [hij, hlt]
+        · simp only [hij, hlt, ite_false]
+          norm_num
+  simp_rw [hfac]
+  rcases lt_trichotomy jj.val k with hjk | hjk | hjk
+  · rw [ite_eq_left hjk, ite_eq_right (by omega), add_zero]
+    refine Finset.prod_congr rfl fun i _ => ?_
+    by_cases hi : i.val < k
+    · simp only [hi, ite_true]
+    · have hne : i ≠ jj := fun e => hi (e ▸ hjk)
+      simp only [hi, ite_false, hne, show jj.val < i.val by omega, ite_true]
+  · rw [ite_eq_right (by omega), ite_eq_left hjk, zero_add, Finset.prod_eq_single jj]
+    · simp [hjk]
+    · intro i _ hij
+      have hv : i.val ≠ jj.val := fun h => hij (Fin.ext h)
+      by_cases hi : i.val < k
+      · simp only [hi, ite_true, hij, ite_false]
+        rw [ite_eq_right (by omega)]
+      · simp only [hi, ite_false, hij]
+        rw [ite_eq_left (by omega)]
+    · intro h; exact absurd (mem_univ jj) h
+  · rw [ite_eq_right (by omega), ite_eq_right (by omega), add_zero]
+    refine Finset.prod_eq_zero (mem_univ jj) ?_
+    simp only [show ¬ jj.val < k by omega, ite_false, ite_true]
+    exact hz hjk
+
+/-- **Closed form of the partial cube sum of a zero-sum suffix-selector mask** (every
+characteristic): the prefix of length `k` is bound to `t`, the remaining coordinates range over
+the cube, and every summand after position `k` sums to zero over `{0, 1}`. -/
+theorem cube_sufMask_gen {V : Type*} [Fintype V] [DecidableEq V] (v0 : V) (bit : V → F)
+    (hbit : ∀ f : F → F, ∑ v, f (bit v) = f 0 + f 1) {μ : ℕ} (k : ℕ) (t : Fin μ → F)
+    (s : Fin μ → F → F) (hz : ∀ jj : Fin μ, k < jj.val → s jj 0 + s jj 1 = 0) :
+    ∑ c : Fin μ → V, (if ∀ i : Fin μ, i.val < k → c i = v0 then
+        sufMask 0 s (cubePt k t bit c) else 0) =
+      ∑ jj : Fin μ, ((if jj.val < k then prefixTerm k t s jj else 0) +
+          (if jj.val = k then s jj 0 + s jj 1 else 0)) := by
+  have hsplit : ∀ c : Fin μ → V, (if ∀ i : Fin μ, i.val < k → c i = v0 then
+      sufMask 0 s (cubePt k t bit c) else 0) =
+        ∑ jj : Fin μ, (if ∀ i : Fin μ, i.val < k → c i = v0 then
+          s jj (cubePt k t bit c jj) * sufProd (cubePt k t bit c) jj else 0) := by
+    intro c
+    unfold sufMask
+    split_ifs <;> simp
+  rw [Finset.sum_congr rfl fun c _ => hsplit c, Finset.sum_comm]
+  exact Finset.sum_congr rfl fun jj _ => cube_term_gen v0 bit hbit k t s jj (hz jj)
+
+/-! ### Characteristic two -/
 
 variable [CharP F 2]
 
