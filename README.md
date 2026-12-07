@@ -37,7 +37,7 @@ This repository contains four groups of Lean libraries:
 * [`SumcheckProtocol`](SumcheckProtocol/): The sumcheck protocol over multivariate polynomials, built on [CompPoly](https://github.com/Verified-zkEVM/CompPoly). The prover, verifier, and transcript are computable, and completeness and soundness are proved. It includes an inner-product specialization.
 * [`InteractiveProtocol`](InteractiveProtocol/): A generic interface for public-coin interactive protocols, which `SumcheckProtocol` instantiates.
 
-Each library's own documentation describes its theorems in detail: [`SumcheckProtocol/README.md`](SumcheckProtocol/README.md), [`LinearCodes/README.md`](LinearCodes/README.md), [`VectorCommitment/DESIGN.md`](VectorCommitment/DESIGN.md), and the header of [`IOPKnowledge.lean`](IOPKnowledge.lean).
+Each library has its own README describing its theorems and status: [`IOPKnowledge`](IOPKnowledge/README.md), [`VectorCommitment`](VectorCommitment/README.md), [`Hasher`](Hasher/README.md), [`Kilian`](Kilian/README.md), [`PCP`](PCP/README.md), [`LinearCodes`](LinearCodes/README.md), [`Upstream`](Upstream/README.md), [`SumcheckProtocol`](SumcheckProtocol/README.md), and [`InteractiveProtocol`](InteractiveProtocol/README.md).
 
 ## Build guide
 
@@ -67,9 +67,9 @@ import SumcheckProtocol
 
 ## Verification
 
-CI builds the project and rejects any `sorry` or user-declared `axiom` in `IOPKnowledge`, `LinearCodes`, `Upstream`, `SumcheckProtocol`, and `InteractiveProtocol`. Every theorem in those libraries is fully machine-checked.
+CI builds every library and every `IOPKnowledge` module. It rejects any `sorry` or user-declared `axiom` in every library except `VectorCommitment`. Every theorem in those libraries is fully machine-checked.
 
-`VectorCommitment`, `Hasher`, `Kilian`, and `PCP` are not under that check. In `VectorCommitment`, Merkle completeness and binding under injective hashes are proved, while the random-oracle probability bounds are stated but not yet proved. [`VectorCommitment/ROADMAP.md`](VectorCommitment/ROADMAP.md) tracks them.
+`VectorCommitment` is built but not scanned. Merkle completeness and binding under injective hashes are proved, while the random-oracle probability bounds are stated but not yet proved; see [`VectorCommitment/README.md`](VectorCommitment/README.md#status).
 
 ## Contributing
 
