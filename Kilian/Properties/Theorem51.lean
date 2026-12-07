@@ -370,7 +370,7 @@ theorem bound_pcp_case
         have h_in_accept : ρ ∈ acceptSet := hin.2.2
         rw [Set.indicator_of_mem h_in_accept]
       · rw [if_neg hin]
-        exact zero_le _
+        exact zero_le
     refine le_trans h_ρ_le ?_
     -- Bound `acceptanceProb x piT` by `soundnessError (statementSize x)` then by `soundnessError n`.
     have h_eq : (PCPSystem.randomnessDist (P := P)).toOuterMeasure acceptSet
@@ -410,7 +410,7 @@ theorem bound_pcp_case
       intro h
       exact hxcond ⟨h.1, h.2.1⟩
     rw [if_neg hnotin]
-    exact zero_le _
+    exact zero_le
 
 /-- **Theorem 5.1 of [eprint 2024/1434].**
 

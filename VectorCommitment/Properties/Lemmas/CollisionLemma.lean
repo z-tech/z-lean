@@ -309,38 +309,6 @@ private theorem checkLoop_eq_true_iff
       simp [checkLoop, h0]
       exact ih.mpr hrest
 
-/-- Bridge: the simplified `forIn`-form that `simp [Id.run]` produces from
-    the `check` loop body equals our `checkLoop`. We state the lemma in
-    the exact `forIn`-shape that `simp` leaves behind, so the rewrite
-    step in `check_iff` matches without unification surprises. -/
-private theorem checkLoop_eq_forIn
-    {S : Type} [MerkleShape S]
-    (mc : MerkleCommitment H S) (root : MerkleHasher.Digest H)
-    (triples : List ((Nat × MerkleHasher.Symbol H) ×
-                     (MerkleHasher.Salt H × List (MerkleHasher.Digest H)))) :
-    (Id.run do
-      let r ← forIn triples (⟨none, PUnit.unit⟩ : MProd (Option Bool) PUnit)
-        (fun triple r =>
-          have r := r.snd
-          letI : DecidableEq (MerkleHasher.Digest H) := MerkleHasher.decEqDigest
-          if mc.reconstructRoot triple.1.1 triple.1.2 triple.2.1 triple.2.2 = root then
-            (pure (ForInStep.yield ⟨none, PUnit.unit⟩) : Id _)
-          else pure (ForInStep.done ⟨some false, PUnit.unit⟩))
-      match r.fst with
-      | none => pure true
-      | some a => pure a) =
-    mc.checkLoop root triples := by
-  letI : DecidableEq (MerkleHasher.Digest H) := MerkleHasher.decEqDigest
-  induction triples with
-  | nil => rfl
-  | cons hd tl ih =>
-    obtain ⟨⟨i, value⟩, salt, copath⟩ := hd
-    by_cases h : mc.reconstructRoot i value salt copath = root
-    · simp only [checkLoop, h, if_true, List.forIn_cons]
-      simpa [Id.run] using ih
-    · simp only [checkLoop, h, if_false, List.forIn_cons]
-      rfl
-
 /-- Multi-leaf bridge: under matching list-length preconditions,
     `check root op pf = true` iff every per-index reconstruction matches
     `root`. Generalises `check_singleton_iff` to arbitrary opening lengths.
@@ -369,8 +337,16 @@ theorem check_iff
       mc.check root op pf =
         mc.checkLoop root ((op.indices.zip op.values).zip pf.entries) := by
     unfold check
-    simp [Id.run, hne_iv, hne_ie]
-    exact checkLoop_eq_forIn mc root _
+    simp only [Id.run, hne_iv, hne_ie, if_false]
+    generalize (op.indices.zip op.values).zip pf.entries = triples
+    induction triples with
+    | nil => rfl
+    | cons hd tl ih =>
+      obtain ⟨⟨i, value⟩, salt, copath⟩ := hd
+      by_cases h : mc.reconstructRoot i value salt copath = root
+      · simpa [checkLoop, h, List.forIn_cons] using ih
+      · simp [checkLoop, h, List.forIn_cons]
+        rfl
   rw [hcheck_eq]
   -- Length facts on the zipped list.
   have hlen_zip₁ : (op.indices.zip op.values).length = op.indices.length := by
