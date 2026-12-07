@@ -31,7 +31,10 @@ jobs:
                    pathlib.Path("Upstream"),
                    pathlib.Path("SumcheckProtocol"),
                    pathlib.Path("InteractiveProtocol"),
-                   pathlib.Path("IOPKnowledge")]
+                   pathlib.Path("IOPKnowledge"),
+                   pathlib.Path("Hasher"),
+                   pathlib.Path("PCP"),
+                   pathlib.Path("Kilian")]
           sorry_offenders, axiom_offenders = [], []
           for root in roots:
               if not root.exists():
@@ -58,9 +61,16 @@ jobs:
           if failed:
               sys.exit(1)
           print("Clean: no proof-term `sorry`, no user-declared `axiom` in LinearCodes/, "
-                "Upstream/, SumcheckProtocol/, InteractiveProtocol/, or IOPKnowledge/.")
+                "Upstream/, SumcheckProtocol/, InteractiveProtocol/, IOPKnowledge/, "
+                "Hasher/, PCP/, or Kilian/.")
           PY
       - uses: leanprover/lean-action@v1
+      - name: Libraries outside the default targets, and every IOPKnowledge module
+        run: |
+          # `lake build` above covers only the default targets. Build the other libraries, and
+          # every IOPKnowledge module by name, since the umbrella does not import all of them.
+          lake build IOPKnowledge IOPKnowledgeExample Hasher PCP VectorCommitment Kilian \
+            $(git ls-files 'IOPKnowledge/*.lean' | sed -e 's/\.lean$//' -e 's#/#.#g' -e 's/^/+/')
       - name: Stage layer, its example clients, axiom audit and dead-code gate
         run: |
           lake build IOPKnowledgeStage IOPKnowledgeStageExamples
