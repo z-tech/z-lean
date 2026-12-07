@@ -96,7 +96,7 @@ attribute [instance] OracleSpec.inhabitedRange
 /-- The query log: an ordered list of `(query, response)` pairs the
     oracle has produced so far. Newer entries near the head. Acts as the
     cache for lazy sampling. -/
-def QueryLog (spec : OracleSpec) : Type := List (spec.Domain × spec.Range)
+abbrev QueryLog (spec : OracleSpec) : Type := List (spec.Domain × spec.Range)
 
 namespace QueryLog
 variable {spec : OracleSpec}
@@ -127,9 +127,22 @@ def length (log : QueryLog spec) : Nat := List.length log
 @[simp] theorem length_append (log : QueryLog spec)
     (d : spec.Domain) (r : spec.Range) :
     (log.append d r).length = log.length + 1 := by
-  simp [QueryLog.append, QueryLog.length]
+  rfl
 
 end QueryLog
+
+/-- Uniform finite probability mass function for lazy oracle answers. -/
+noncomputable def uniformAnswer (α : Type) [Fintype α] [Nonempty α] : PMF α :=
+  PMF.ofFintype (fun _ => (Fintype.card α : ENNReal)⁻¹) (by
+    simp [ENNReal.mul_inv_cancel, Fintype.card_ne_zero])
+
+@[simp] theorem uniformAnswer_apply (α : Type) [Fintype α] [Nonempty α] (r : α) :
+    uniformAnswer α r = (Fintype.card α : ENNReal)⁻¹ := rfl
+
+@[simp] theorem support_uniformAnswer (α : Type) [Fintype α] [Nonempty α] :
+    (uniformAnswer α).support = Set.univ := by
+  ext x
+  simp [PMF.mem_support_iff]
 
 /-- A computation with access to the random oracle. Concretely: a
     function taking the starting cache and returning a `PMF` over
@@ -152,7 +165,7 @@ noncomputable def query (d : spec.Domain) : OracleComp spec spec.Range :=
     match log.lookup d with
     | some r => PMF.pure (r, log)
     | none =>
-        (PMF.uniformOfFintype spec.Range).bind fun r =>
+        (uniformAnswer spec.Range).bind fun r =>
           PMF.pure (r, log.append d r)
 
 /-- Run a computation from the empty log; project the value distribution. -/

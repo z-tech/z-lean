@@ -23,6 +23,20 @@ def foldsN {W : Type} [Add W] [SMul F W] (μ : ℕ) (θ : ℕ → F) : ℕ → (
   | 0, g => g
   | j + 1, g => foldN (θ (j + 1)) (2 ^ (μ - (j + 1))) (foldsN μ θ j g)
 
+/-- A relation preserved by one butterfly holds at every live column after a
+bounded sequence of folds. The input arrays may have arbitrary tails. -/
+theorem foldsN_rel {U V : Type} [Add U] [SMul F U] [Add V] [SMul F V]
+    (R : U → V → Prop) (step : ∀ t : F, ∀ {a b x y}, R a x → R b y →
+      R (a + t • (a+b)) (x + t • (x+y))) (μ : ℕ) (θ : ℕ → F)
+    {g : ℕ → U} {h : ℕ → V} (start : ∀ i < 2^μ, R (g i) (h i)) :
+    ∀ j, j ≤ μ → ∀ i, i < 2^(μ-j) → R (foldsN μ θ j g i) (foldsN μ θ j h i)
+  | 0, _, i, hi => start i (by simpa using hi)
+  | j+1, hj, i, hi => by
+    have width : 2^(μ-j) = 2^(μ-(j+1)) + 2^(μ-(j+1)) := by
+      rw [show μ-j = μ-(j+1)+1 by omega, Nat.pow_succ, Nat.mul_two]
+    exact step _ (foldsN_rel R step μ θ start j (by omega) i (by omega))
+      (foldsN_rel R step μ θ start j (by omega) _ (by omega))
+
 variable [Field F]
 
 /-- a typed `m × K` matrix as ℕ-indexed data (zero outside) -/

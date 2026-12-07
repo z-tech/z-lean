@@ -11,6 +11,8 @@ import IOPKnowledge.Query
 import IOPKnowledge.JointLaw
 import IOPKnowledge.Folding
 import IOPKnowledge.RoundDegree
+import IOPKnowledge.TriangularObservation
+import IOPKnowledge.EncodedFold
 
 /-!
 # IOPKnowledge — a reusable round-by-round knowledge-soundness library for ideal IOPs

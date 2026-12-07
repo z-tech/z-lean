@@ -11,3 +11,4 @@ import VectorCommitment.Src.Merkle.MultiVector
 import VectorCommitment.Src.Merkle.Instance
 import VectorCommitment.Src.Merkle.Refinement
 import VectorCommitment.Src.Security
+import VectorCommitment.Src.Merkle.SeparatedForest

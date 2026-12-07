@@ -36,3 +36,7 @@ import LinearCodes.NovelBasisDegree
 import LinearCodes.NovelBasisFFT
 import LinearCodes.Uniform
 import LinearCodes.SuffixMask
+import LinearCodes.InterleavedDistance
+import LinearCodes.NovelBasisRank
+import LinearCodes.NovelBasisPad
+import LinearCodes.CodeSampling

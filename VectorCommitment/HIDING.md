@@ -21,7 +21,7 @@ A caller hands in a concrete type whose hasher has `Salt = Unit`. Soundness stil
 
 **Situation.** A developer writes `commit msg fixedSalt` for deterministic unit tests, then forgets to switch to random salts in production. Hiding silently broken.
 
-- **Both designs**: already fixed. The API takes a seed (`ULift.{0} UInt64`) routed through `MerkleHasher.sampleSalt`, not a salt directly. `sampleSalt` is the only way to produce a `Salt`, and it's owned by the scheme. Callers cannot hand in a specific salt — they can only pick the seed source.
+The hiding-commit interface takes explicit randomness indexed by the committer key. The forest uses one 16-byte salt per row. The caller supplies fresh salts for each commitment. Fixed salts are useful for reproducible test vectors.
 
 ## Footgun 3: Hiding proof verified with a non-hiding verifier (or vice versa)
 
@@ -48,7 +48,7 @@ A caller hands in a concrete type whose hasher has `Salt = Unit`. Soundness stil
 | Footgun | Single-typeclass | Two-typeclass (chosen) |
 |---|---|---|
 | 1. ZK code accepts non-hiding | unfixed | fixed |
-| 2. Salt reuse | fixed by seed API | fixed |
+| 2. Salt reuse | caller supplies fresh randomness | caller supplies fresh randomness |
 | 3. Proof type confusion | fixed by parametricity | fixed |
 | 4. Preset misuse downstream | unfixed | fixed |
 | 5. Impl-side degenerate path | survives | fixed |

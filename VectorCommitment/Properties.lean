@@ -13,3 +13,5 @@ import VectorCommitment.Properties.Theorems.Binding
 import VectorCommitment.Properties.Theorems.Extractability
 import VectorCommitment.Properties.Theorems.Hiding
 import VectorCommitment.Properties.Theorems.Equivocation
+import VectorCommitment.Properties.Probability.AdaptiveCollision
+import VectorCommitment.Properties.Lemmas.SeparatedPath

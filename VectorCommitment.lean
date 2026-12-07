@@ -1,3 +1,10 @@
 import VectorCommitment.Src
 import VectorCommitment.Properties
 import VectorCommitment.Tests
+import VectorCommitment.Contract
+import VectorCommitment.Instances.DraftBasedContract
+import VectorCommitment.Instances.SeparatedForestContract
+import VectorCommitment.Profiles.AdversaryQueries
+import VectorCommitment.Profiles.TwoStagePrivacy
+import VectorCommitment.Profiles.Resources
+import VectorCommitment.Instances.SeparatedForestSizes

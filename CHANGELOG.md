@@ -8,6 +8,16 @@
 
 ### Added
 
+- `IOPKnowledge.Stage` compiles a `StageProgram.Block` to a public-coin IOP. Round-by-round knowledge soundness comes from the rows' certificates. Completeness composes through `seq` and `foreach` with no index casts in client proofs. The read-all and query-round verifiers satisfy their final-read law by `rfl`. HVZK of a `seq` block follows from per-phase answer laws. Example clients (`IOPKnowledge.Stage.Examples`) cover fold tests, including the full contract for one of them, loops whose claim size changes per level, sumcheck against an abstract round-polynomial interface and for `MvPolynomial` and `CMvPolynomial`, one-query and `t`-query verifiers (the latter with the `SpotCheck` switch error), and one-time-pad HVZK for one and two phases.
+- CI builds the stage layer and its examples. It checks that their declarations use only the standard axioms and that every stage-layer declaration is reached from an example or allowlisted with a reason.
+
+- Added optional adversary-only binding budgets, two-stage opening privacy, and honest-execution cost and byte bounds, with a comparison to commit.golf.
+- Added a vector-commitment contract, a proved direct Merkle example, a completeness theorem for the salted leaf construction, and an adapter connecting the separated forest’s checks to the contract.
+
+- Ported the per-key typed randomness API and adaptive random-oracle collision proof from ajhavlin’s PR #31. The separated forest now has a collision-extraction lemma for two conflicting traced paths.
+
+- Added a salted Merkle forest with per-vertex separators, batched openings across unequal trees, and a byte-level opening verifier behind the vector-commitment interfaces. Tests include BLAKE3 vectors generated with Rust.
+
 - `IOPKnowledge` packages an ideal public-coin IOP contract, a first-message extractor, and a theorem deriving round-by-round knowledge soundness from a claim chain. The two-round example supplies the decoder, terminal argument, and error bounds.
 - Sumcheck gains a compressed round-message codec, polynomial agreement and degree lemmas, and a partial reduction for causal provers. The Boolean-cube inner-product instance bounds the probability that a false claim passes the first *k* round checks and reaches the true residual claim by `2k / |F|` for multilinear inputs.
 - Query-locality lemmas, joint-distribution lemmas, uniform-mask laws, folding operations, and characteristic-two suffix-mask identities support oracle and privacy proofs.
