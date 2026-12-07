@@ -1,63 +1,80 @@
 # z-lean
 
-Lean 4 libraries for formalizing interactive proof systems, sumcheck, linear codes, and vector commitments.
+z-lean is a suite of [Lean 4](https://lean-lang.org/) libraries for formalizing hash-based proof systems. This repository contains machine-checked definitions and security proofs for the main components of these systems: interactive oracle proofs, vector commitments, linear codes, and sumcheck.
 
-## Choose a component by proof goal
+Each library can be imported on its own. Together they cover the components from which a complete protocol and its security proof are assembled.
 
-Use the module in the middle column as a Lean import. Each link opens the definitions and theorem statements, including the hypotheses a protocol instance must discharge.
+**WARNING:** This is research code under active development. APIs change between commits, and some theorems are stated but not yet proved (see [Verification](#verification)).
 
-| I want to prove… | Import | Where to start |
-|---|---|---|
-| My public-coin IOP satisfies a security contract | [`IOPKnowledge.Contract`](IOPKnowledge/Contract.lean) | Define the statement–witness relation and an `IOP`. Use `IOP.Fulfils` to see the completeness, knowledge soundness, privacy, and query obligations together. |
-| My round checks imply knowledge soundness | [`IOPKnowledge.ClaimChain`](IOPKnowledge/ClaimChain.lean) | Supply a first-message decoder, a predicate on transcript prefixes, a terminal argument, and per-round error bounds. The [worked two-round proof](IOPKnowledge/Example.lean) shows how they fit together. |
-| A verifier decision depends only on the oracle answers it reads | [`IOPKnowledge.Query`](IOPKnowledge/Query.lean) | Use the read-set and answer-table lemmas for your verifier’s query program. |
-| My commitment scheme satisfies a security contract | [`VectorCommitment.Contract`](VectorCommitment/Contract.lean) | Use `VCContract.Fulfils` for honest openings and position binding. Use `HidingFulfils` when the commitment and an opened batch must also be simulatable. The [contract guide](VectorCommitment/CONTRACT.md) maps the Merkle draft to these obligations. |
-| My verifier checks selected entries of a committed vector | [`VectorCommitment.Src.Trait`](VectorCommitment/Src/Trait.lean) | Use `VectorCommitment` for commit, open, and check operations. If the proof needs position binding, state that security assumption separately using [`HasPositionBinding`](VectorCommitment/Src/Security/PositionBinding.lean). |
-| I need a proof-size or prover-cost bound for a batch | [`VectorCommitment.Profiles.Resources`](VectorCommitment/Profiles/Resources.lean) | Fix the batch size, the auxiliary proof encoding, and the machine cost model. Bound full commitment and opening work separately. |
-| Honest Merkle openings verify | [`VectorCommitment.Properties.Theorems.Completeness`](VectorCommitment/Properties/Theorems/Completeness.lean) | Apply `MerkleCommitment.mt_completeness` to a perfect binary tree with a power-of-two leaf count, one message entry per leaf, and in-range queries with matching values. The [Merkle instance](VectorCommitment/Src/Merkle/Instance.lean) exposes the scheme through the vector-commitment interface. |
-| I need one commitment over several row ranges with shared opening paths | [`VectorCommitment.Src.Merkle.SeparatedForest`](VectorCommitment/Src/Merkle/SeparatedForest.lean) | Commit salted rows to an ordered forest, then check a single batched opening. The [profile and wire-format guide](VectorCommitment/USAGE.md#commit-and-open-rows-across-several-merkle-trees) describes the position separators and the status of the security proofs. |
-| Two accepted Merkle openings at one position must agree | [`VectorCommitment.Properties.Theorems.Binding`](VectorCommitment/Properties/Theorems/Binding.lean) | `MerkleCommitment.mt_binding` assumes injective leaf and node hashes and equal authentication-path lengths for the two singleton openings under the same root. The [random-oracle binding instance](VectorCommitment/Properties/Probability/Instances/BindingROM.lean) still has open proof obligations for the cryptographic probability bound. |
-| A sumcheck claim stays sound after just the first *k* rounds | [`IOPKnowledge.PartialReduction`](IOPKnowledge/PartialReduction.lean) | Use `adaptive_soundness` for a causal sequence of round messages. For a Boolean-cube inner product of multilinear polynomials, use [`SumcheckProtocol.IP.InnerProductReduction`](SumcheckProtocol/IP/InnerProductReduction.lean) for the specialized bound. |
-| My compressed sumcheck message reconstructs the honest round | [`IOPKnowledge.RoundCodec`](IOPKnowledge/RoundCodec.lean) | Use the running claim to recover the omitted coefficient. For agreement bounds on polynomial messages, use [`SumcheckProtocol.Properties.Lemmas.AgreementBridge`](SumcheckProtocol/Properties/Lemmas/AgreementBridge.lean). |
-| Masked answers have the same distribution for two witnesses | [`LinearCodes.Uniform`](LinearCodes/Uniform.lean) | Prove that your masks preserve the uniform law. Use [`IOPKnowledge.JointLaw`](IOPKnowledge/JointLaw.lean) to assemble conditional laws and carry equality through verifier postprocessing. |
-| My binary-field transform computes the intended encoding | [`LinearCodes.NovelBasisFFT`](LinearCodes/NovelBasisFFT.lean) | Apply `transform_eq_encode`, or `transform_zeroExtend_eq_encode` for a zero-extended message. |
-| I need the canonical sumcheck protocol or an RS distance bound | [`SumcheckProtocol`](SumcheckProtocol.lean) or [`LinearCodes`](LinearCodes.lean) | Choose the computable prover and verifier for canonical sumcheck, or the Reed–Solomon encoder and its distance and agreement theorems. See the library guides below. |
+## Directory structure
 
-To inspect the assumptions for a round-by-round proof, paste this into a Lean file in the project:
+This repository contains four groups of Lean libraries:
 
-```lean
-import IOPKnowledge.Example
+* [**IOP**](#iop): Interactive oracle proofs and their security definitions, with round-by-round knowledge soundness and composition of protocols from stages.
+* [**VectorCommitment**](#vectorcommitment): Vector commitments and Merkle trees, and Kilian's protocol for compiling a PCP into an argument.
+* [**LinearCodes**](#linearcodes): Linear codes, a runnable Reed–Solomon encoder, and mutual correlated agreement.
+* [**Sumcheck**](#sumcheck): The sumcheck protocol, with a computable prover and verifier and proofs of completeness and soundness.
 
-#check IOPKnowledge.ClaimChain.knowledgeSoundWith_of_claimChain
-#print IOPKnowledge.Example.TwoRound.twoRound_knowledgeSound
+### IOP
+
+* [`IOPKnowledge`](IOPKnowledge/): A security contract for public-coin IOPs covering completeness, knowledge soundness, privacy, and query bounds. Round-by-round knowledge soundness follows from per-round error bounds.
+* [`IOPKnowledge.Stage`](IOPKnowledge/Stage.lean): A layer for writing a protocol as sequenced and repeated stages and compiling it to an IOP. Completeness and honest-verifier zero knowledge compose across stages.
+* [`PCP`](PCP/): An interface for probabilistically checkable proofs and their soundness error.
+
+### VectorCommitment
+
+* [`VectorCommitment`](VectorCommitment/): A vector commitment interface with commit, open, and check, a Merkle tree instance, and security contracts for position binding and hiding.
+* [`Hasher`](Hasher/): Hash-function interfaces for fixed-arity compression, single-value hashing, and variable-arity hashing.
+* [`Kilian`](Kilian/): Kilian's protocol, which compiles a PCP and a vector commitment into a three-message argument, with its soundness theorem.
+
+### LinearCodes
+
+* [`LinearCodes`](LinearCodes/): A `LinearCode` typeclass, a runnable Reed–Solomon encoder with its distance and list-decoding properties, and the BCGM25 mutual correlated agreement framework.
+* [`Upstream`](Upstream/): Combinatorics lemmas used by the list-decoding bounds and intended for Mathlib.
+
+### Sumcheck
+
+* [`SumcheckProtocol`](SumcheckProtocol/): The sumcheck protocol over multivariate polynomials, built on [CompPoly](https://github.com/Verified-zkEVM/CompPoly). The prover, verifier, and transcript are computable, and completeness and soundness are proved. It includes an inner-product specialization.
+* [`InteractiveProtocol`](InteractiveProtocol/): A generic interface for public-coin interactive protocols, which `SumcheckProtocol` instantiates.
+
+Each library's own documentation describes its theorems in detail: [`SumcheckProtocol/README.md`](SumcheckProtocol/README.md), [`LinearCodes/README.md`](LinearCodes/README.md), [`VectorCommitment/DESIGN.md`](VectorCommitment/DESIGN.md), and the header of [`IOPKnowledge.lean`](IOPKnowledge.lean).
+
+## Build guide
+
+The Lean version is pinned in [`lean-toolchain`](lean-toolchain), and [elan](https://github.com/leanprover/elan) installs it automatically. Fetch the prebuilt [Mathlib](https://github.com/leanprover-community/mathlib4) cache, then build:
+
+```bash
+lake exe cache get
+lake build
 ```
 
-## Sumcheck and linear-code guides
+`lake build` builds `SumcheckProtocol`, `LinearCodes`, and `Upstream`. Build any other library by name:
 
-### [`SumcheckProtocol/`](SumcheckProtocol/) — sumcheck protocol
+```bash
+lake build IOPKnowledge IOPKnowledgeStage
+lake build VectorCommitment Kilian
+```
 
-Machine-checked completeness and soundness for the canonical
-sumcheck protocol on multivariate polynomials, built on
-[`CMvPolynomial`](https://github.com/Verified-zkEVM/CompPoly).
-Prover, verifier, and transcript generation are fully computable
-(`#eval`-able end-to-end). Inner-product sumcheck specialisation
-with a multilinear soundness-error bound of `n · 2 / |𝔽|`.
-**0 `sorry`**, **0 axioms**, enforced by CI.
-**See [`SumcheckProtocol/README.md`](SumcheckProtocol/README.md)**
-and stability tiers at
-[`SumcheckProtocol/doc/stability.md`](SumcheckProtocol/doc/stability.md).
+To use a library from another Lake project, add this repository to your `lakefile.lean` and import the library:
 
-### [`LinearCodes/`](LinearCodes/) — linear codes + MCA framework
+```lean
+require sumcheck from git "https://github.com/z-tech/z-lean" @ "main"
+```
 
-A `LinearCode` typeclass, a runnable Reed-Solomon encoder with seven
-proved properties (length, additivity, scalar-multiplicativity,
-Singleton-MDS distance, injectivity, Johnson list-decoding radius,
-encoder↔`Polynomial.eval` bridge), and the BCGM25 MCA capstones
-(Theorems 6.1, 6.2, 9.2) proved end-to-end at the integer-tight
-BCH+25 bound. **0 `sorry`**, **0 axioms**, enforced by CI. **See
-[`LinearCodes/README.md`](LinearCodes/README.md).** Quick tour for
-new users: [`LinearCodes/doc/getting-started.md`](LinearCodes/doc/getting-started.md).
+```lean
+import SumcheckProtocol
+```
+
+## Verification
+
+CI builds the project and rejects any `sorry` or user-declared `axiom` in `IOPKnowledge`, `LinearCodes`, `Upstream`, `SumcheckProtocol`, and `InteractiveProtocol`. Every theorem in those libraries is fully machine-checked.
+
+`VectorCommitment`, `Hasher`, `Kilian`, and `PCP` are not under that check. In `VectorCommitment`, Merkle completeness and binding under injective hashes are proved, while the random-oracle probability bounds are stated but not yet proved. [`VectorCommitment/ROADMAP.md`](VectorCommitment/ROADMAP.md) tracks them.
+
+## Contributing
+
+See [`AGENTS.md`](AGENTS.md) for branch, CI, and coding conventions.
 
 ## License
 
-Apache License 2.0. See [`LICENSE`](LICENSE).
+This repository is licensed under the Apache License 2.0. See [`LICENSE`](LICENSE).
