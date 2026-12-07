@@ -26,8 +26,10 @@ to `CLAUDE.md` for Claude-specific tooling.
   in [`lakefile.lean`](lakefile.lean) — bump deliberately.
 - CI rejects proof-term `sorry` and user-declared `axiom` across
   `LinearCodes/`, `Upstream/`, `SumcheckProtocol/`,
-  `InteractiveProtocol/`, and `IOPKnowledge/`. It also builds the stage
-  layer and its examples and runs
+  `InteractiveProtocol/`, `IOPKnowledge/`, `Hasher/`, `PCP/`, and
+  `Kilian/`. `VectorCommitment/` is built but not scanned: its
+  random-oracle bounds are still `sorry`. CI builds every library and
+  every `IOPKnowledge` module, plus the stage layer and its examples, and runs
   [`scripts/StageAudit.lean`](scripts/StageAudit.lean): standard axioms
   only, and every stage-layer declaration reached from an example or
   allowlisted with a reason. See
