@@ -16,9 +16,20 @@ import SumcheckProtocol
 - **Formalized theorems**: `completeness` and `soundness` for the
   symbolic protocol are machine-checked.
 - **VSBW multilinear prover** ([`Src/MultilinearProver.lean`](Src/MultilinearProver.lean)):
-  eval-table linear-time honest prover for the multilinear case;
-  bridge to the symbolic spec proven at round 0
-  ([`doc/stability.md`](doc/stability.md) tracks the inductive step).
+  eval-table honest prover for the multilinear case, with full transcript
+  correctness proved against the symbolic specification.
+- **Reference, LogSpaceSC and BlendySC provers** for multilinear inputs
+  ([`Src/EvalRef.lean`](Src/EvalRef.lean),
+  [`Src/LogSpaceProver.lean`](Src/LogSpaceProver.lean),
+  [`Src/BlendyProver.lean`](Src/BlendyProver.lean)): each is proved equal to
+  the evaluation-form reference transcript. These are functional proofs;
+  asymptotic space and time bounds are not formalized.
+- **Evaluation-form verifier**
+  ([`Src/EvalFormVerifier.lean`](Src/EvalFormVerifier.lean)): round
+  messages as values at barycentric nodes, evaluated with CompPoly's
+  computable `BarycentricDomain.eval`; verdict proved equal to the
+  symbolic verifier for every received transcript
+  ([`doc/eval-form-verifier.md`](doc/eval-form-verifier.md)).
 - **Inner-product sumcheck**
   ([`SumcheckProtocol/IP/InnerProduct.lean`](IP/InnerProduct.lean)):
   `InnerProductStatement` claiming `c = Σ f(x)·g(x)` over a boolean

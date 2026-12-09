@@ -39,18 +39,31 @@ Public names unlikely to change but locations / signatures may.
   ([`Src/MultilinearProver.lean`](../Src/MultilinearProver.lean) +
   [`Properties/MultilinearProver.lean`](../Properties/MultilinearProver.lean) +
   [`Properties/MultilinearProverBridge.lean`](../Properties/MultilinearProverBridge.lean)).
-  Bridge to the symbolic spec proven at **round 0**; the inductive
-  step over all `n` rounds (`multi_round_correctness`) is open.
+  `multi_round_correctness` (all rounds, all multilinear `p`) and
+  `fold_correctness` are proven unconditionally.
+- **Evaluation-form reference and space-efficient provers**
+  (ePrint 2024/524): reference spec `refTranscript`
+  ([`Src/EvalRef.lean`](../Src/EvalRef.lean)); LogSpaceSC
+  ([`Src/LogSpaceProver.lean`](../Src/LogSpaceProver.lean)) and BlendySC
+  ([`Src/BlendyProver.lean`](../Src/BlendyProver.lean)); proofs in
+  [`Properties/EvalRef/`](../Properties/EvalRef/). All three provers equal
+  `refTranscript` (`*_eq_refTranscript`, `*_causal`); the symbolic
+  guarantee follows from `refTranscript_toEvalTable`
+  (`Properties/EvalRef/Symbolic.lean`). Functional correctness and
+  challenge causality are proved; space/time bounds are not.
 - **MSB / LSB convention layer** ([`Src/Convention.lean`](../Src/Convention.lean)).
   Council direction: collapse to **MSB-only**; LSB wrappers will be
   removed.
-- **Coefficient prover scaffold** ([`IP/CoefficientProver.lean`](../IP/CoefficientProver.lean) +
-  [`Src/RoundEvaluator.lean`](../Src/RoundEvaluator.lean)). The
-  `RoundPolyEvaluator` structure is stable; the operational `respond`
-  still routes through symbolic `eval₂Poly` — performance work pending.
-- **Partial-run sumcheck** (P1 roadmap): a `k : Fin (n+1)` stop
-  parameter is planned; the symbolic protocol will gain this as a
-  generalization rather than a separate variant.
+- **Computable evaluation-form verifier**
+  ([`Src/EvalFormVerifier.lean`](../Src/EvalFormVerifier.lean) +
+  [`Properties/EvalFormVerifier.lean`](../Properties/EvalFormVerifier.lean)):
+  `isEvalVerifierAccepts`, using CompPoly's `BarycentricDomain.eval`, with
+  per-round degree bounds, arbitrary domain lists and partial runs.
+  Verdict equal to `isVerifierAccepts` on the decoded transcript for every
+  received transcript (`isEvalVerifierAccepts_eq_decode`). See
+  [`eval-form-verifier.md`](eval-form-verifier.md).
+- **Partial-run sumcheck**: the symbolic and evaluation-form verifiers
+  support a stop parameter `k : Fin (n+1)`.
 
 ## Partial — known incomplete
 
@@ -60,45 +73,30 @@ docstring carefully.
 
 - `compute_correctness_table`
   ([`Properties/MultilinearProver.lean`](../Properties/MultilinearProver.lean#L153)) —
-  table-internal, doesn't bridge to `honestProverMessageEvalsAt`.
+  table-internal; the bridge to `honestProverMessageEvalsAt` is
+  `compute_correctness` (`Properties/MultilinearProverBridge.lean`).
 - `fold_msb_succ_lerp_form`
   ([`Properties/MultilinearProver.lean`](../Properties/MultilinearProver.lean#L194)) —
-  algebraic invariant only; full `fold_correctness` deferred pending
-  `eval_substRound0` (upstream CompPoly PR planned).
+  algebraic invariant only; the full statement is `fold_correctness`
+  ([`Properties/MultilinearProverBridge.lean`](../Properties/MultilinearProverBridge.lean)).
 - `multilinearProverEvalForm_length_and_head`
   ([`Properties/MultilinearProver.lean`](../Properties/MultilinearProver.lean#L224)) —
-  proves length + first round message only, NOT full transcript
-  equivalence.
+  length + first round message only; full transcript equivalence is
+  `multi_round_correctness`.
 - `eval_substRound0` / `eval_substRound0_multilinear`
-  ([`Src/SubstRound0.lean`](../Src/SubstRound0.lean#L80)) — parked
-  pending CompPoly upstream.
-- Eval-form soundness lift
-  ([`IP/InnerProductNative.lean`](../IP/InnerProductNative.lean#L288)) —
-  native-side deferred.
+  ([`Src/SubstRound0.lean`](../Src/SubstRound0.lean)) — proven; upstreaming
+  to CompPoly as `substAt` still pending.
 
-## Removed: noncomputable eval-form IP wrapper
+## Historical eval-form IP wrapper
 
-The previously-shipped eval-form IP wrapper (`Src/EvalFormVerifier.lean`,
-`IP/EvalForm.lean`, `IP/CoefficientProver.lean`, `IP/InnerProductNative.lean`,
-`Properties/EvalForm.lean`) routed its round-polynomial check through
-`Lagrange.interpolate` from Mathlib, which is `noncomputable`. The whole
-point of the eval-form was *efficiency relative to the symbolic protocol*,
-and a noncomputable "efficient" path is self-defeating — correctness is
-already established by the symbolic protocol. These files were **deleted**
-in the P0 council fallout commit.
-
-The eval-form *prover* (`Src/EvalForm.lean::honestProverMessageEvalsAt`)
-remains and is computable; it's the prover-side evaluation tuple used by
-the VSBW multilinear prover. To resurrect a verifier that consumes this
-output, the next implementer should:
-
-1. Define a computable `evalAt evalPoints qEvals challenge` using an
-   explicit barycentric formula on scalars (no `Polynomial 𝔽` infra).
-2. Restate the verifier acceptance predicate in terms of `evalAt`.
-3. (Optional) Prove `evalAt = (Lagrange.interpolate ...).eval challenge`
-   if existing proofs are to be ported.
-
-The old code is recoverable from git history if anyone takes this on.
+The earlier eval-form IP wrapper routed its round-polynomial check through
+Mathlib's noncomputable `Lagrange.interpolate` and was removed during the P0
+council cleanup. The current computable verifier is a separate implementation
+using CompPoly's `BarycentricDomain.eval`; it is documented above. The former
+IP wrapper, coefficient-prover scaffold and native-side soundness lift have
+not been restored. The computable verifier proves equivalence with the
+symbolic verifier, while an IP soundness transfer for evaluation-form
+transcripts remains deferred.
 
 ## Future direction — degree d > 1
 
