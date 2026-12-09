@@ -6,10 +6,9 @@ import SumcheckProtocol.Properties.EvalRef.Blendy
 /-!
 # Symbolic correctness of the three provers
 
-Each prover equals `refTranscript` (table level, no polynomials); composing
-with the shared bridge `refTranscript_toEvalTable` gives the symbolic guarantee.
-`multi_round_correctness_viaRef` restates `MultilinearProver.multi_round_correctness`
-verbatim (checked in `scripts/proof_size/Axioms.lean`).
+Each prover computes `refTranscript`. The shared bridge
+`refTranscript_toEvalTable` establishes correctness with respect
+to the symbolic specification.
 -/
 
 namespace SumcheckProtocol.EvalRef
