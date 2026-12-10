@@ -1,5 +1,5 @@
-import VectorCommitment.Properties.Probability.LazyOracle.Presample
-import VectorCommitment.Properties.Probability.LazyOracle.UntilBad
+import VectorCommitment.Oracle.Presample
+import VectorCommitment.Oracle.UntilBad
 
 /-! # Eager evaluation of the lazy oracle
 

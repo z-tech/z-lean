@@ -1,4 +1,4 @@
-import VectorCommitment.Properties.Probability.LazyOracle.Basic
+import VectorCommitment.Oracle.Basic
 
 /-! # Identical until bad
 

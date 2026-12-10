@@ -1,5 +1,5 @@
 import VectorCommitment.Instances.ArkMc.Rom.Security
-import VectorCommitment.Properties.Probability.LazyOracle
+import VectorCommitment.Oracle
 import Batteries.Data.Vector.Lemmas
 
 /-! # Hiding of the based construction: symbolic trees

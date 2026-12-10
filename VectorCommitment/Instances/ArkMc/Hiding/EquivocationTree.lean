@@ -1,6 +1,6 @@
 import VectorCommitment.Instances.ArkMc.Rom.Security
 import VectorCommitment.Instances.ArkMc.Hiding.Privacy
-import VectorCommitment.Properties.Probability.LazyOracle
+import VectorCommitment.Oracle
 import Batteries.Data.Vector.Lemmas
 
 /-! # Equivocation of the based construction: tree and relabelling lemmas

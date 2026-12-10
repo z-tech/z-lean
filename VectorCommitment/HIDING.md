@@ -41,7 +41,7 @@ The hiding-commit interface takes explicit randomness indexed by the committer k
 **Situation.** In a single-typeclass design, every `instance : VectorCommitment _` body has to handle `Salt = Unit` alongside the hiding case in the same code body. Even though `Unit` is zero-sized and the kernel reduces it away, reviewers still have to verify the degenerate path: salt ordering, RO absorption length, transcript layout, equivocation simulator output. Hiding-specific logic and non-hiding logic share one source file.
 
 - **Single-typeclass design**: survives. Shared code paths have to reason about both cases, even if the kernel elides the non-hiding branches.
-- **Two-typeclass design (chosen)**: hiding-specific logic lives in the scheme's `instance : HidingVectorCommitment _` block only (for example `commit_hiding` in [`Src/Merkle/SeparatedForest.lean`](Src/Merkle/SeparatedForest.lean)). The non-hiding instance body has zero salt-related code to reason about.
+- **Two-typeclass design (chosen)**: hiding-specific logic lives in the scheme's `instance : HidingVectorCommitment _` block only (for example `commit_hiding` in [`Instances/SeparatedForest/Forest.lean`](Instances/SeparatedForest/Forest.lean)). The non-hiding instance body has zero salt-related code to reason about.
 
 ## Scoreboard
 

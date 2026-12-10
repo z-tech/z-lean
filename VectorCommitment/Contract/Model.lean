@@ -1,5 +1,5 @@
 import VectorCommitment.Contract.Basic
-import VectorCommitment.Properties.Probability.AdaptiveCollision
+import VectorCommitment.Oracle.AdaptiveCollision
 
 /-! # Models and games behind the contract
 

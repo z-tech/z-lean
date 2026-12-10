@@ -1,4 +1,4 @@
-import VectorCommitment.Properties.Probability.LazyOracle.Basic
+import VectorCommitment.Oracle.Basic
 
 /-! # Answering from a log
 

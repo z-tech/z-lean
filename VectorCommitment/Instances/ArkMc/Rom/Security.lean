@@ -1,7 +1,7 @@
 import VectorCommitment.Instances.ArkMc.Spec.BasedContract
 import VectorCommitment.Instances.ArkMc.Spec.Encoding
 import VectorCommitment.Instances.ArkMc.Spec.Placement
-import VectorCommitment.Properties.Probability.LazyOracle
+import VectorCommitment.Oracle
 
 /-! # The book's security statements for ark-mc
 

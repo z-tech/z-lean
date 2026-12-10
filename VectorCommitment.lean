@@ -1,7 +1,6 @@
 import VectorCommitment.Src
-import VectorCommitment.Properties
+import VectorCommitment.Oracle
 import VectorCommitment.Contract
 import VectorCommitment.Contract.Lemmas
-import VectorCommitment.Instances.SeparatedForestContract
-import VectorCommitment.Instances.SeparatedForestSizes
+import VectorCommitment.Instances.SeparatedForest
 import VectorCommitment.Instances.ArkMc

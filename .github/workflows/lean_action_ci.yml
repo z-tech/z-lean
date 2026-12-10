@@ -60,7 +60,7 @@ jobs:
           print("Clean: no proof-term `sorry`, no user-declared `axiom` in LinearCodes/, "
                 "Upstream/, SumcheckProtocol/, InteractiveProtocol/, or IOPKnowledge/.")
           PY
-      - name: VectorCommitment contract and instances have no sorry, axiom or native_decide
+      - name: VectorCommitment contract, oracle library and instances have no sorry, axiom or native_decide
         run: |
           python3 - <<'PY'
           import pathlib, re, sys
@@ -74,7 +74,7 @@ jobs:
           }
           vc = pathlib.Path("VectorCommitment")
           files = [vc / "Contract.lean"]
-          for sub in ("Contract", "Instances"):
+          for sub in ("Contract", "Oracle", "Instances"):
               files += sorted((vc / sub).rglob("*.lean"))
           offenders = []
           for path in files:
@@ -89,7 +89,7 @@ jobs:
               for o in offenders:
                   print(f"  - {o}")
               sys.exit(1)
-          print("Clean: no sorry, axiom or native_decide in VectorCommitment/Contract* or Instances/.")
+          print("Clean: no sorry, axiom or native_decide in VectorCommitment/Contract*, Oracle/ or Instances/.")
           PY
       - uses: leanprover/lean-action@v1
       - name: VectorCommitment, its tests, and Kilian

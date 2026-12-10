@@ -1,4 +1,4 @@
-import VectorCommitment.Properties.Probability.LazyOracle.UntilBad
+import VectorCommitment.Oracle.UntilBad
 
 /-! # Guessing a hidden set
 

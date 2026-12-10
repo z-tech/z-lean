@@ -1,4 +1,4 @@
-import VectorCommitment.Src.Merkle.SeparatedForest
+import VectorCommitment.Instances.SeparatedForest.Forest
 
 /-! Sizes for the separated forest's existing uncompressed serialization. The
 externally supplied row values and query positions are excluded from auxiliary

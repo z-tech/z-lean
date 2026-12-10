@@ -1,5 +1,5 @@
 import VectorCommitment.Src.Trait
-import VectorCommitment.Src.Merkle.Separator
+import VectorCommitment.Instances.SeparatedForest.Separator
 
 /-! Based binary Merkle forests for row oracles. Each tree is a separate draft instance
 with its own session ID. The public layout orders the roots and assigns global positions.

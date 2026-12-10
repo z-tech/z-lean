@@ -1,4 +1,4 @@
-import VectorCommitment.Properties.Probability.LazyOracle.Log
+import VectorCommitment.Oracle.Log
 
 /-! # Pre-sampling the lazy oracle
 

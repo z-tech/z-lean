@@ -1,4 +1,4 @@
-import VectorCommitment.Properties.Probability.LazyOracle.Eager
+import VectorCommitment.Oracle.Eager
 
 /-! # Chains of fresh queries
 

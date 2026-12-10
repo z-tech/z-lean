@@ -1,0 +1,5 @@
+import VectorCommitment.Instances.SeparatedForest.Separator
+import VectorCommitment.Instances.SeparatedForest.Forest
+import VectorCommitment.Instances.SeparatedForest.Path
+import VectorCommitment.Instances.SeparatedForest.Contract
+import VectorCommitment.Instances.SeparatedForest.Sizes

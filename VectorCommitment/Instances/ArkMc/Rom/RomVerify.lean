@@ -1,5 +1,5 @@
 import VectorCommitment.Instances.ArkMc.Rom.Security
-import VectorCommitment.Properties.Probability.LazyOracle
+import VectorCommitment.Oracle
 
 /-! # The canonical random-oracle verifier
 

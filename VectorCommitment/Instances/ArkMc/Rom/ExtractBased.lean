@@ -1,6 +1,6 @@
 import VectorCommitment.Instances.ArkMc.Rom.BasedRom
 import VectorCommitment.Instances.ArkMc.Rom.Extract
-import VectorCommitment.Properties.Probability.LazyOracle
+import VectorCommitment.Oracle
 import Batteries.Data.Vector.Lemmas
 
 /-! # Straightline extraction for salted trees

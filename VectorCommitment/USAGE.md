@@ -36,10 +36,10 @@ theorem for the separated forest remain proof obligations.
 
 ## Collision bound
 
-The [adaptive oracle bound](Properties/Probability/AdaptiveCollision.lean) ports
+The [adaptive oracle bound](Oracle/AdaptiveCollision.lean) ports
 ajhavlin’s PR #31 proof to an oracle over serialized byte strings. For at most
 `q` distinct inputs and uniform κ-bit answers, the probability of a collision is
-at most `q(q−1)/2^(κ+1)`. The [separated path lemma](Properties/Lemmas/SeparatedPath.lean)
+at most `q(q−1)/2^(κ+1)`. The [separated path lemma](Instances/SeparatedForest/Path.lean)
 shows that two recorded paths opening different rows at the same position under one
 root contain a collision. Applying the bound to the forest requires proving that the
 batch verifier records such a path for each queried row and accounting for all oracle

@@ -1,4 +1,4 @@
-import VectorCommitment.Src.Merkle.SeparatedForest
+import VectorCommitment.Instances.SeparatedForest.Forest
 
 /-! Independent BLAKE3 known-answer fixture. The digest table was computed with Rust
 `blake3 1.8.5` (standard 32-byte hash of each complete preimage). The Lean callback

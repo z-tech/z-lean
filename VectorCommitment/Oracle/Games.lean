@@ -1,4 +1,4 @@
-import VectorCommitment.Properties.Probability.LazyOracle.Log
+import VectorCommitment.Oracle.Log
 
 /-! # The binding and extraction games from log events
 

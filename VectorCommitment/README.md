@@ -25,12 +25,12 @@ import VectorCommitment
 
 | Directory | Content |
 |---|---|
-| [`Src/`](Src/) | The `VectorCommitment`, `HidingVectorCommitment` and `MultiVectorCommitment` classes, and the separated forest (`Src/Merkle/`). Everything here is computable |
-| [`Src/Security/`](Src/Security/) | The abstract security class `HasPositionBinding`, which Kilian's theorem binds on |
-| [`Contract.lean`](Contract.lean), [`Contract/`](Contract/) | `VCContract`: the contract, `NonHiding` (completeness, position binding, extractability) and `Hiding` (adds hiding and equivocation). See [`CONTRACT.md`](CONTRACT.md) |
-| [`Instances/ArkMc/`](Instances/ArkMc/) | ark-mc: the construction and its proof that it implements the contract. See [`ARK_MC.md`](ARK_MC.md) |
-| [`Instances/`](Instances/) | The separated forest as a contract instance, and its byte sizes |
-| [`Properties/`](Properties/) | The random-oracle model and its adaptive collision bound, the lazy random-oracle library (`LazyOracle/`), and the separated forest's path lemma |
+| [`Contract.lean`](Contract.lean), [`Contract/`](Contract/) | `VCContract`: the contract, `NonHiding` (completeness, position binding, extractability) and `Hiding` (adds hiding and equivocation). What a client reads. See [`CONTRACT.md`](CONTRACT.md) |
+| [`Oracle/`](Oracle/) | The lazy random oracle: identical until bad, guessing, eager sampling, answering from a log, the adaptive collision bound, and the binding and extraction games from log events |
+| [`Instances/ArkMc/`](Instances/ArkMc/) | ark-mc: the construction (`Spec/`), its deterministic properties (`Deterministic/`), random-oracle binding and extraction (`Rom/`), hiding and equivocation (`Hiding/`), the necessity results (`Counterexamples/`), and `Implements.lean`, the proof that it implements the contract. See [`ARK_MC.md`](ARK_MC.md) |
+| [`Instances/SeparatedForest/`](Instances/SeparatedForest/) | The separated forest: its construction, its path lemma, the contract instance and its byte sizes |
+| [`Src/`](Src/) | The `VectorCommitment`, `HidingVectorCommitment` and `MultiVectorCommitment` classes, and the abstract security class `HasPositionBinding` (`Src/Security/`), which Kilian's theorem binds on |
+| [`Properties/`](Properties/) | The random-oracle model `Probability/RandomOracle.lean`, at this path because Kilian imports it |
 | [`Tests/`](Tests/) | `native_decide` tests of the separated forest, including a BLAKE3 fixture. A separate Lake library, `VectorCommitmentTests`, not imported by `VectorCommitment` |
 
 ## Status
@@ -54,4 +54,4 @@ What is not proved:
 
 `VectorCommitment` contains no `sorry` and no `native_decide`; the `native_decide` tests are in the separate library `VectorCommitmentTests`.
 
-CI builds the library, its tests and Kilian (`lake build VectorCommitment VectorCommitmentTests Kilian`) and fails on `sorry`, `axiom` or `native_decide` in `Contract.lean`, `Contract/` or `Instances/`.
+CI builds the library, its tests and Kilian (`lake build VectorCommitment VectorCommitmentTests Kilian`) and fails on `sorry`, `axiom` or `native_decide` in `Contract.lean`, `Contract/`, `Oracle/` or `Instances/`.
