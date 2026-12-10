@@ -104,9 +104,8 @@ theorem run_chain_bind {β : Type} (inp : (V → σ.Range) → V → σ.Domain) 
         exact hirr t List.mem_cons_self hw
       simp [entries, hat, hinp, QueryLog.append]
     · intro t' ht' a'
-      simp only [QueryLog.append, lookup_cons]
-      rw [if_neg (hdist t' (List.mem_cons_of_mem _ ht') t List.mem_cons_self
-        (fun e => hnd'.1 (e ▸ ht')) a' a)]
+      rw [lookup_append, if_neg (Ne.symm (hdist t' (List.mem_cons_of_mem _ ht') t List.mem_cons_self
+        (fun e => hnd'.1 (e ▸ ht')) a' a))]
       exact hfresh t' (List.mem_cons_of_mem _ ht') a'
 
 end Chain
@@ -241,7 +240,7 @@ theorem bad_congr {α : Type} (X : Set σ.Domain) (c : AdaptiveComp σ α) :
     · exact ih _ _ _ hL
     · congr 1; funext r; congr 1
       refine ih _ _ _ fun x hx => ?_
-      simp only [QueryLog.append, lookup_cons]
+      rw [lookup_append, lookup_append]
       split_ifs
       · rfl
       · exact hL x hx

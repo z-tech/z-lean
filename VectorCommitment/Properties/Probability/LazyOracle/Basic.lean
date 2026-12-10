@@ -40,12 +40,6 @@ theorem run_call_of_none {d : σ.Domain} {k : σ.Range → AdaptiveComp σ α} {
 
 end Basic
 
-theorem lookup_cons (L : QueryLog σ) (d x : σ.Domain) (r : σ.Range) :
-    QueryLog.lookup ((d, r) :: L) x = if x = d then some r else L.lookup x := by
-  by_cases h : x = d
-  · subst h; simp [QueryLog.lookup]
-  · simp [QueryLog.lookup, Ne.symm h, h]
-
 theorem bind_assoc' {σ : OracleSpec} {α β γ : Type} (c : AdaptiveComp σ α)
     (f : α → AdaptiveComp σ β) (g : β → AdaptiveComp σ γ) :
     (c.bind f).bind g = c.bind (fun x => (f x).bind g) := by
