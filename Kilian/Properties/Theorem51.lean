@@ -5,7 +5,6 @@ import Kilian.Properties.Adversary
 import Kilian.Properties.Reductor
 import Kilian.Properties.Lemma53
 import PCP.Src.Security.Soundness
-import VectorCommitment.Src.Security.PositionBinding
 
 /-!
 # Theorem 5.1 — soundness of Kilian's protocol

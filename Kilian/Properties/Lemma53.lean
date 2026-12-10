@@ -2,7 +2,6 @@
 Copyright (c) 2026 LeanStuff contributors. All rights reserved.
 -/
 import Kilian.Properties.Reductor
-import VectorCommitment.Src.Security.PositionBinding
 import Mathlib.Data.List.GetD
 
 /-!
