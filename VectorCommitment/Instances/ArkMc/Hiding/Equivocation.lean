@@ -26,8 +26,9 @@ Renaming fixes every internal-vertex input (`leafPt_ne_internal`, which needs
 ideal world is a pre-sampled table run on `msg'` (`ideal_eq_table`). The
 hypotheses are those of `privacy_rom'`:
 
-* `hcoins`: the coins are the salts under every oracle. Without it,
-  `coinsAt` may depend on the oracle and the salts need not be uniform.
+* `hcoins : pm.ObliviousCoins`: the coins are the salts under every oracle.
+  Without it, `coinsAt` may depend on the oracle and the salts need not be
+  uniform.
 * `hfit`: the separators fit their byte widths.
 
 **The error** (`progEquivocation_tight`). After a second relabelling
@@ -176,7 +177,7 @@ theorem tableFn_rename (τ : _root_.Equiv.Perm (List UInt8)) (hτ : τ.symm = τ
   rfl
 
 theorem cap_indep (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
-    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList) (H : (byteOracle κ).Domain → (byteOracle κ).Range)
+    (hcoins : pm.ObliviousCoins) (H : (byteOracle κ).Domain → (byteOracle κ).Range)
     (msg : Message BI) (c : Coins) (qs qs' : Batch n) :
     (evalAt H (pm.honest msg c qs)).1 = (evalAt H (pm.honest msg c qs')).1 := by
   erw [view_eq pm hck hcoins H msg c qs, view_eq pm hck hcoins H msg c qs']
@@ -187,7 +188,7 @@ theorem ideal_eq_table (post : Batch n → QueryLog (byteOracle κ) → QueryLog
     (hpost : ∀ qs (L₁ L₂ : QueryLog (byteOracle κ)), L₁.lookup = L₂.lookup →
       (post qs L₁).lookup = (post qs L₂).lookup)
     (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
-    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (hcoins : pm.ObliviousCoins)
     (hfit : n < 256 ^ 8 ∧ rc.arities.length < 256 ^ 2)
     (msg : Message BI) (qs : Batch n) (obs : View (BasedScheme (BK (m := m) rc n sb fixed H₀)) →
       AdaptiveComp (byteOracle κ) Bool) :
@@ -412,7 +413,7 @@ theorem update_getD (msg : Message BI) (qs : Batch n) (i : Nat) (hi : i < n)
   rfl
 
 theorem view_out (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
-    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (hcoins : pm.ObliviousCoins)
     (hfit : n < 256 ^ 8 ∧ rc.arities.length < 256 ^ 2)
     (msg : Message BI) (c : Coins) (qs : Batch n) (L L' : QueryLog (byteOracle κ))
     (h : ∀ x ∉ unopPts (rc := rc) (sb := sb) (m := m) qs \ hidPts msg c qs, L.lookup x = L'.lookup x) :
@@ -436,7 +437,7 @@ theorem view_out (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩
     exact congrArg (fun o => Option.getD o default) (h _ hx)
 
 theorem ideal_tau (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
-    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (hcoins : pm.ObliviousCoins)
     (hfit : n < 256 ^ 8 ∧ rc.arities.length < 256 ^ 2)
     (msg : Message BI) (qs : Batch n) (obs : View (BasedScheme (BK (m := m) rc n sb fixed H₀)) →
       AdaptiveComp (byteOracle κ) Bool) (c : Coins) :
@@ -506,7 +507,7 @@ theorem hideC_getElem (qs : Batch n) (c : Coins) (i : Nat) (hi : i < n) (ho : i 
   · exact absurd ho h
 
 theorem hit_rho (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
-    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (hcoins : pm.ObliviousCoins)
     (hfit : n < 256 ^ 8 ∧ rc.arities.length < 256 ^ 2)
     (msg : Message BI) (qs : Batch n) (obs : View (BasedScheme (BK (m := m) rc n sb fixed H₀)) →
       AdaptiveComp (byteOracle κ) Bool) (c : Coins) :
@@ -567,7 +568,7 @@ theorem hit_rho (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
 tight equivocator (`simCommit`, `simOpen₂`) is `n·q/2^s`-close to the honest
 world, with no detour through a privacy simulator. -/
 theorem progEquivocation_tight (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
-    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (hcoins : pm.ObliviousCoins)
     (hfit : n < 256 ^ 8 ∧ rc.arities.length < 256 ^ 2) (hsalt : Function.Injective sb)
     (huniform : ∀ a b, pm.honestCoins a = pm.honestCoins b) (q : Nat) :
     ProgEquivocation pm q ((n * q : ℝ≥0∞) / 2 ^ s) := by
@@ -756,7 +757,7 @@ theorem equivocation_prom_tight {m s : Nat} (r : RomConfig κ) (n : Nat)
       BasedKey (Digest κ) (Vector UInt8 m) (List.Vector Bool s))) (VectorCommitment.Probability.byteOracle κ))
     (_hvk : ∀ H, vm.vkAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
     (pm : ProverModel _ vm) (hck : ∀ H, pm.ckAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
-    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (hcoins : pm.ObliviousCoins)
     (hfit : n < 256 ^ 8 ∧ r.arities.length < 256 ^ 2)
     (huniform : ∀ a b, pm.honestCoins a = pm.honestCoins b) (q : Nat) :
     ProgEquivocation pm q

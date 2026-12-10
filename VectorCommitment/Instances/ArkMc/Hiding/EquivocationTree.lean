@@ -155,7 +155,7 @@ variable {rc n sb fixed H₀}
 /-- The honest view as a function of the oracle. -/
 theorem view_eq {vm : VerifierModel (basedInstance (BK (m := m) rc n sb fixed H₀)) (byteOracle κ)}
     (pm : ProverModel _ vm) (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
-    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList) (H : (byteOracle κ).Domain → (byteOracle κ).Range)
+    (hcoins : pm.ObliviousCoins) (H : (byteOracle κ).Domain → (byteOracle κ).Range)
     (msg : Message (basedInstance (BK (m := m) rc n sb fixed H₀)))
     (c : HidingVectorCommitment.Randomness (basedInstance (BK (m := m) rc n sb fixed H₀)).ck)
     (qs : Batch (basedInstance (BK (m := m) rc n sb fixed H₀)).length) :
@@ -163,12 +163,14 @@ theorem view_eq {vm : VerifierModel (basedInstance (BK (m := m) rc n sb fixed H�
       ((commitBased (rc.at H) (romLeaf H sb) msg.toList c.toList).1,
         openBased (rc.at H) (romLeaf H sb) msg.toList c.toList
           (indices (basedInstance (BK (m := m) rc n sb fixed H₀)) qs)) := by
+  have hcoins' :=
+    coins_toList_of_oblivious pm (fun H => (congrArg BasedKey.n (hck H)).trans rfl) hcoins
   rw [pm.faithful]
   change ((commitBased (pm.ckAt H).cfg (pm.ckAt H).leaf msg.toList (pm.coinsAt H c).toList).1,
     openBased (pm.ckAt H).cfg (pm.ckAt H).leaf msg.toList
       (commitBased (pm.ckAt H).cfg (pm.ckAt H).leaf msg.toList (pm.coinsAt H c).toList).2.1
       (indices (basedInstance (BK (m := m) rc n sb fixed H₀)) qs)) = _
-  rw [hcoins, hck]
+  rw [hcoins', hck]
   rfl
 
 theorem leafDigests_relabel (H : List UInt8 → Digest κ) (τ : List UInt8 → List UInt8)
@@ -193,7 +195,7 @@ theorem leafDigests_relabel (H : List UInt8 → Digest κ) (τ : List UInt8 → 
 `msg₁` under `H ∘ τ` is the honest view of `msg₂` under `H`. -/
 theorem view_relabel {vm : VerifierModel (basedInstance (BK (m := m) rc n sb fixed H₀)) (byteOracle κ)}
     (pm : ProverModel _ vm) (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
-    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList) (H : (byteOracle κ).Domain → (byteOracle κ).Range)
+    (hcoins : pm.ObliviousCoins) (H : (byteOracle κ).Domain → (byteOracle κ).Range)
     (τ : List UInt8 → List UInt8)
     (msg₁ msg₂ : Message (basedInstance (BK (m := m) rc n sb fixed H₀)))
     (c : HidingVectorCommitment.Randomness (basedInstance (BK (m := m) rc n sb fixed H₀)).ck)
@@ -235,7 +237,7 @@ on internal-vertex inputs, map leaf inputs to leaf inputs pointwise, and the
 salts agree at the opened positions. -/
 theorem view_gen {vm : VerifierModel (basedInstance (BK (m := m) rc n sb fixed H₀)) (byteOracle κ)}
     (pm : ProverModel _ vm) (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
-    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (hcoins : pm.ObliviousCoins)
     (H₁ H₂ : (byteOracle κ).Domain → (byteOracle κ).Range)
     (msg₁ msg₂ : Message (basedInstance (BK (m := m) rc n sb fixed H₀)))
     (c₁ c₂ : HidingVectorCommitment.Randomness (basedInstance (BK (m := m) rc n sb fixed H₀)).ck)

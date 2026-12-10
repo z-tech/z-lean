@@ -46,21 +46,6 @@ theorem complete_based_fixed {α Sym Salt : Type} [DecidableEq α] (k : BasedKey
   rw [e]
   exact h
 
-/-- Vectors related by `HEq` have equal lists once their lengths are equal. -/
-theorem toList_eq_of_heq {α : Type} {a b : Nat} {x : Vector α a} {y : Vector α b}
-    (hab : a = b) (h : HEq x y) : x.toList = y.toList := by
-  subst hab; cases h; rfl
-
-/-- For the salted instance, oblivious coins keep the salt list: the oracle's
-key has the same length as the reference key by `hck`. -/
-theorem coins_toList_of_oblivious {m s : Nat} (r : RomConfig κ) (n : Nat)
-    (saltBytes : List.Vector Bool s → List UInt8) (fixed : List.Vector Bool s)
-    (H₀ : List UInt8 → Digest κ)
-    (pm : ProverModel _ (romVerifierBased (m := m) r n saltBytes fixed H₀))
-    (hck : ∀ H, pm.ckAt H = r.basedKey n saltBytes fixed H) (hcoins : pm.ObliviousCoins) :
-    ∀ H c, (pm.coinsAt H c).toList = c.toList := fun H c =>
-  toList_eq_of_heq (by rw [hck]; rfl) (hcoins H c)
-
 /-- **Salted ark-mc trees implement the hiding contract**, for every valid
 configuration, with the canonical salted verifier and any prover model that
 runs the honest commit and open. Binding error `q(q−1)/2^(κ+1)`; extraction
@@ -91,8 +76,8 @@ theorem arkMc_implements_hiding {m s : Nat} (r : RomConfig κ) (n : Nat)
   binding := binding_rom_based r n saltBytes fixed H₀ q
   extractable := extractable_rom_based r n saltBytes fixed H₀ q
   hidingComplete := hidingComplete _ hv
-  privacy := privacy_rom' r n saltBytes hsalt fixed _ (fun _ => rfl) pm hck (coins_toList_of_oblivious r n saltBytes fixed H₀ pm hck hcoins) hfit huniform q
-  equivocation := equivocation_prom_tight r n saltBytes hsalt fixed _ (fun _ => rfl) pm hck (coins_toList_of_oblivious r n saltBytes fixed H₀ pm hck hcoins) hfit
+  privacy := privacy_rom' r n saltBytes hsalt fixed _ (fun _ => rfl) pm hck hcoins hfit huniform q
+  equivocation := equivocation_prom_tight r n saltBytes hsalt fixed _ (fun _ => rfl) pm hck hcoins hfit
     huniform q
 
 end ArkMc

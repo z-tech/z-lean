@@ -425,7 +425,8 @@ variable {κ : Nat}
 
 Corrected form of `privacy_rom` (Security.lean), which is false as stated:
 
-* `hcoins`: the model's coin interpretation must not depend on the oracle.
+* `hcoins : pm.ObliviousCoins`: the model's coin interpretation must not depend
+  on the oracle.
   Otherwise `coinsAt H c := if H z = H₀ z then c else fixedSalts` is a faithful
   model (the honest program queries `z`), and under the lazy oracle the salts are
   the public fixed ones with probability `1 - 2^-κ`, so an observer recomputes a
@@ -443,11 +444,13 @@ theorem privacy_rom' {m s : Nat} (r : RomConfig κ) (n : Nat) (saltBytes : List.
       BasedKey (Digest κ) (Vector UInt8 m) (List.Vector Bool s))) (VectorCommitment.Probability.byteOracle κ))
     (hvk : ∀ H, vm.vkAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
     (pm : ProverModel _ vm) (hck : ∀ H, pm.ckAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
-    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (hcoins : pm.ObliviousCoins)
     (hfit : n < 256 ^ 8 ∧ r.arities.length < 256 ^ 2)
     (huniform : ∀ a b, pm.honestCoins a = pm.honestCoins b) (q : Nat) :
     SelectiveOpeningPrivacy pm q
       ((n * q : ℝ≥0∞) / 2 ^ s + ((r.at H₀).vertexCount n * q : ℝ≥0∞) / 2 ^ κ) := by
+  have hcoins' :=
+    coins_toList_of_oblivious pm (fun H => (congrArg BasedKey.n (hck H)).trans rfl) hcoins
   classical
   refine ⟨fun qs vals => (uniformAnswer (Fin n → List.Vector Bool s)).bind fun g =>
       (sdist (σ := BO κ) (TH r n (qs.val.map Fin.val)) a0).map fun h =>
@@ -479,7 +482,7 @@ theorem privacy_rom' {m s : Nat} (r : RomConfig κ) (n : Nat) (saltBytes : List.
         apply List.ext_getElem <;> simp [Vector.get]
       rw [this, ← hcs]
       rfl
-    exact gen (pm.ckAt H) (hck H) (pm.coinsAt H c) (hcoins H c)
+    exact gen (pm.ckAt H) (hck H) (pm.coinsAt H c) (hcoins' H c)
   have hreal : real true = ex Ug fun g => ex S fun a =>
       ((observe (viewOf r n g qs' a)).run (entries (σ := BO κ) (inp r n saltBytes fixed msgL g) (TO r n qs') a ++
         entries (σ := BO κ) (inp r n saltBytes fixed msgL g) (TH r n qs') a)).map Prod.fst true := by
