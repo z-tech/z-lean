@@ -6,8 +6,3 @@ inductive OpeningError
   | NotSorted (at_ : Nat)
   | IndexOutOfRange (index bound : Nat)
   deriving Repr
-
-inductive CheckError
-  | MalformedProof
-  | LengthMismatch (expected got : Nat)
-  deriving Repr

@@ -24,23 +24,3 @@ class MultiVectorCommitment (V : Type) extends VectorCommitment V where
                     List (List (VectorCommitment.Index V)) →
                     List (List (VectorCommitment.Alphabet V)) →
                     VectorCommitment.Proof V → Bool
-
-class HidingMultiVectorCommitment (V : Type) extends
-    MultiVectorCommitment V, HidingVectorCommitment V where
-  commit_multiple_hiding : VectorCommitment.CommitterKey V →
-                           List (List (VectorCommitment.Alphabet V)) →
-                           ULift.{0} UInt64 →
-                           List (VectorCommitment.Commitment V) ×
-                             List (VectorCommitment.CommitmentState V)
-  open_multiple_hiding   : VectorCommitment.CommitterKey V →
-                           List (List (VectorCommitment.Alphabet V)) →
-                           List (VectorCommitment.Commitment V) →
-                           List (List (VectorCommitment.Index V)) →
-                           List (List (VectorCommitment.Alphabet V)) →
-                           List (VectorCommitment.CommitmentState V) →
-                           VectorCommitment.Proof V
-  check_multiple_hiding  : VectorCommitment.VerifierKey V →
-                           List (VectorCommitment.Commitment V) →
-                           List (List (VectorCommitment.Index V)) →
-                           List (List (VectorCommitment.Alphabet V)) →
-                           VectorCommitment.Proof V → Bool

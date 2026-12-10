@@ -62,17 +62,14 @@ LeanStuff/
 │   ├── USAGE.md
 │   ├── Src.lean                               -- imports all Src/*.lean
 │   ├── Src/
-│   │   ├── DataStructures.lean                -- Alphabet, UniversalParams, CommitterKey, VerifierKey, Commitment, CommitmentState, LabeledCommitment   (mirrors ark-vc/src/data_structures.rs)
 │   │   ├── Trait.lean                         -- class VectorCommitment, class HidingVectorCommitment   (mirrors ark-vc/src/vc.rs)
-│   │   ├── Multi.lean                         -- class MultiVectorCommitment, class HidingMultiVectorCommitment   (mirrors ark-vc/src/mvc.rs)
-│   │   ├── Error.lean                         -- OpeningError, CheckError   (mirrors ark-mt/src/error.rs)
+│   │   ├── Multi.lean                         -- class MultiVectorCommitment   (mirrors ark-vc/src/mvc.rs)
+│   │   ├── Error.lean                         -- OpeningError   (mirrors ark-mt/src/error.rs)
 │   │   └── Merkle/
 │   │       ├── Hasher.lean                    -- class MerkleHasher   (mirrors ark-mt/src/hasher.rs)
 │   │       ├── Shape.lean                     -- class MerkleShape + PerfectBinary, PerfectKAry, ArbitraryLength   (mirrors ark-mt/src/shape.rs)
 │   │       ├── Scheme.lean                    -- MerkleCommitment, Trapdoor, Committed, Opening, OpeningProof, deriveVertexSet, commit/open/check   (mirrors ark-mt/src/scheme.rs)
 │   │       ├── Capped.lean                    -- CappedMerkleCommitment   (mirrors ark-mt/src/capped.rs)
-│   │       ├── Capability.lean                -- class LocallyUpdatable, LeavesAccessible, Equivocable   (mirrors ark-mt/src/capability.rs)
-│   │       ├── MultiVector.lean               -- batch impl of MultiVectorCommitment for MerkleCommitment   (mirrors ark-mt/src/multi_vector.rs)
 │   │       └── Instance.lean                  -- the `instance : VectorCommitment MerkleCommitment` glue   (mirrors ark-mt/src/vc.rs)
 │   ├── Properties.lean
 │   ├── Properties/
@@ -232,9 +229,9 @@ L0 only requires that the *statements* of `mt-binding` etc. typecheck against th
 | 6 | Path pruning | `Scheme.lean :: deriveVertexSet`, used inside `open` / `check` |
 | 7 | Arbitrary message length `ℓ` | `Shape.lean :: ArbitraryLength` |
 | 8 | k-ary trees | `Shape.lean :: PerfectKAry` |
-| 9 | Local updates (O(depth)) | `Capability.lean :: class LocallyUpdatable` |
+| 9 | Local updates (O(depth)) | Not modelled |
 | 10 | Trapdoor time-memory tradeoff | `Trapdoor` opaque (private constructor + accessor pattern) |
-| 11 | Equivocation | `Capability.lean :: class Equivocable`; statement in `Theorems/Equivocation.lean` |
+| 11 | Equivocation | Statement in `Theorems/Equivocation.lean` |
 | 12 | No-privacy degenerate case | Falls out of `Salt = Unit`; verified by `TraitTests.lean` |
 
 ---
