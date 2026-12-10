@@ -1,4 +1,4 @@
-import VectorCommitment.Contract.Basic
+import VectorCommitment.Contract
 
 /-! Verification of a family of openings against externally selected batches.
 The honest-opening and binding laws hold for arbitrary symbol types, key

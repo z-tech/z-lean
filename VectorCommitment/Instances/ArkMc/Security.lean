@@ -84,38 +84,6 @@ verifier fixes its verdict under every oracle but not which points it queries,
 and the proof reads the hashed inputs from the query log; whether the bound
 holds for every faithful verifier is open. -/
 
-/-! ## Extractability -/
-
-section Extraction
-
-variable {V : Type} [VectorCommitment V]
-
-/-- The straightline extraction game (book, §"Extraction for one commitment").
-The adversary commits; the extractor `E` reads the commitment-time query log
-and the commitment and outputs a message; the adversary then opens, in the
-same oracle. The adversary wins if the opening is accepted and contradicts the
-extracted message at an opened position. -/
-noncomputable def extractionGame {I : Instance V} {σ : OracleSpec} (vm : VerifierModel I σ)
-    {S : Type} (commitPhase : AdaptiveComp σ (Commitment V × S))
-    (openPhase : S → AdaptiveComp σ (Claim I))
-    (E : QueryLog σ → Commitment V → Message I) : PMF Bool := by
-  classical
-  exact (commitPhase.run QueryLog.empty).bind fun p =>
-    ((openPhase p.1.2 >>= fun claim => vm.verify p.1.1 claim >>= fun ok =>
-        pure (ok && decide (∃ ix ∈ claim.qs.val.zip claim.answers.toList,
-          ix.2 ≠ (E p.2 p.1.1).get ix.1))).run p.2).map Prod.fst
-
-/-- Straightline extractability with error `ε` against experiments of at most
-`q` distinct oracle inputs. -/
-def Extractable {I : Instance V} {σ : OracleSpec} (vm : VerifierModel I σ) (q : Nat) (ε : ℝ≥0∞) :
-    Prop :=
-  ∃ E : QueryLog σ → Commitment V → Message I,
-    ∀ (S : Type) (commitPhase : AdaptiveComp σ (Commitment V × S)) (openPhase : S → AdaptiveComp σ (Claim I)),
-      VectorCommitment.Probability.AdaptiveComp.QueryBudget
-        (commitPhase >>= fun p => openPhase p.2 >>= fun claim => vm.verify p.1 claim) q →
-      extractionGame vm commitPhase openPhase E true ≤ ε
-
-end Extraction
 
 /-- The largest arity. -/
 def RomConfig.maxArity (r : RomConfig κ) : Nat := r.arities.foldr max 0

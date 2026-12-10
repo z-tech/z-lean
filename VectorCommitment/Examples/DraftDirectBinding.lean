@@ -1,4 +1,5 @@
 import VectorCommitment.Examples.DraftDirect
+import VectorCommitment.Contract.Lemmas
 
 /-! A transparent one-byte direct commitment that achieves zero position-binding
 error. The root deliberately reveals the byte at the unique position. -/
@@ -54,8 +55,8 @@ private theorem no_break (b : Break I) : ¬ b.AcceptedAt I.vk := by
 
 /-- Even an adversary with an oracle cannot produce a conflicting accepted pair
 for this transparent commitment. The query bound can be chosen freely. -/
-theorem fulfils (σ : OracleSpec) (q : Nat) : Fulfils (pureVerifierModel I σ) q 0 where
-  complete := DraftDirect.complete profile
-  binding := positionBinding_zero_of_no_break I σ no_break q
+theorem complete_and_binding (σ : OracleSpec) (q : Nat) :
+    Complete I ∧ PositionBinding (pureVerifierModel I σ) q 0 :=
+  ⟨DraftDirect.complete profile, positionBinding_zero_of_no_break I σ no_break q⟩
 
 end DraftDirect.Transparent

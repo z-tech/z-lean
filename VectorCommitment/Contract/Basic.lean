@@ -29,21 +29,6 @@ def honestCheck (I : Instance V) (msg : Message I) (qs : Batch I.length)
   let vs := values msg qs
   check I.vk cm is vs («open» I.ck msg.toList cm is vs st)
 
-/-- Honest batch openings verify at every supported message and query set. -/
-def Complete (I : Instance V) : Prop :=
-  ∀ (msg : Message I) (qs : Batch I.length),
-    let (cm, st) := commit I.ck msg.toList
-    honestCheck I msg qs cm st = true
-
-section Hiding
-variable {W : Type} [HidingVectorCommitment W]
-
-def HidingComplete (I : Instance W) : Prop :=
-  ∀ (msg : Message I) (qs : Batch I.length) (coins : HidingVectorCommitment.Randomness I.ck),
-    let (cm, st) := HidingVectorCommitment.commit_hiding I.ck msg.toList coins
-    honestCheck I msg qs cm st = true
-end Hiding
-
 /-- One claimed opening; the proof can authenticate several positions. -/
 structure Claim (I : Instance V) where
   qs : Batch I.length

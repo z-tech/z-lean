@@ -907,12 +907,6 @@ theorem extractable_rom_canonical_tight (r : RomConfig κ) (n : Nat) (H₀ : Lis
                 · rw [(PMF.apply_eq_zero_iff _ _).mpr hp, zero_mul, zero_mul]
             _ = _ := by rw [ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
 
-theorem Extractable.mono {V : Type} [VectorCommitment V] {I : Instance V} {σ : OracleSpec}
-    {vm : VerifierModel I σ} {q : Nat} {ε ε' : ℝ≥0∞} (h : Extractable vm q ε) (hε : ε ≤ ε') :
-    Extractable vm q ε' := by
-  obtain ⟨E, hE⟩ := h
-  exact ⟨E, fun S cp op hb => (hE S cp op hb).trans hε⟩
-
 theorem extract_bound_le (κ q c M : Nat) :
     (q : ℝ≥0∞) * (q - 1) / 2 ^ (κ + 1) + ((q * (c + q * M) : ℕ) : ℝ≥0∞) / 2 ^ κ ≤
       ((q + c : ℝ≥0∞) ^ 2 * (M + 1)) / 2 ^ κ := by

@@ -1369,32 +1369,6 @@ namespace ArkMc
 open AdaptiveComp VCContract VectorCommitment VectorCommitment.Probability
 open scoped ENNReal
 
-/-! ## Equivocation in the programmable random-oracle model -/
-
-section ProgDef
-
-variable {W : Type} [HidingVectorCommitment W]
-
-/-- **Equivocation in the programmable random-oracle model.** As `Equivocation`,
-but the simulator also *programs* the oracle: at opening time it outputs, with
-the proof, a query log; the observer's oracle answers from that log and samples
-fresh answers elsewhere (`simulateQFrom`). The commitment stage knows nothing of
-the message or the batch; the opening stage knows the batch and the opened
-values only. (The simulator samples its own oracle answers, so it needs no
-oracle access of its own.) -/
-def ProgEquivocation {I : Instance W} {σ : OracleSpec} {vm : VerifierModel I σ}
-    (pm : ProverModel I vm) (q : Nat) (ε : ℝ≥0∞) : Prop :=
-  ∃ (S : Type) (simCommit : PMF (Commitment W × S))
-    (simOpen : S → Batch I.length → List (Alphabet W) → PMF (Proof W × QueryLog σ)),
-    ∀ (msg : Message I) (qs : Batch I.length) (observe : View W → AdaptiveComp σ Bool),
-      (∀ v, Within q (observe v)) →
-      let real := pm.honestCoins.bind fun c =>
-        AdaptiveComp.simulateQ ((pm.honest msg c qs).bind observe)
-      let ideal := simCommit.bind fun p => (simOpen p.2 qs (VCContract.values msg qs)).bind fun o =>
-        AdaptiveComp.simulateQFrom (observe (p.1, o.1)) o.2
-      real true ≤ ideal true + ε ∧ ideal true ≤ real true + ε
-
-end ProgDef
 
 end ArkMc
 
@@ -2201,14 +2175,6 @@ theorem equivocation_prom_closed {m s : Nat} (r : RomConfig κ) (n : Nat)
       (2 * ((n * q : ℝ≥0∞) / 2 ^ s + ((r.at H₀).vertexCount n * q : ℝ≥0∞) / 2 ^ κ)) :=
   equivocation_prom r n saltBytes hsalt fixed vm hvk pm hck hcoins hfit huniform q
     (privacy_rom' r n saltBytes hsalt fixed vm hvk pm hck hcoins hfit huniform q)
-
-theorem ProgEquivocation.mono {W : Type} [HidingVectorCommitment W] {I : Instance W} {σ : OracleSpec}
-    {vm : VerifierModel I σ} {pm : ProverModel I vm} {q : Nat} {ε ε' : ℝ≥0∞} (hε : ε ≤ ε')
-    (h : ProgEquivocation pm q ε) : ProgEquivocation pm q ε' := by
-  obtain ⟨S, sc, so, h⟩ := h
-  refine ⟨S, sc, so, fun msg qs obs hw => ?_⟩
-  obtain ⟨h1, h2⟩ := h msg qs obs hw
-  exact ⟨h1.trans (add_le_add le_rfl hε), h2.trans (add_le_add le_rfl hε)⟩
 
 /-- **Equivocation with the book's error** (book, Lemma "equivocation"), in
 the programmable random-oracle model: error `n·q/2^s + V·q/2^κ`, the hiding

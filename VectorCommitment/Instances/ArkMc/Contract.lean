@@ -1,5 +1,5 @@
 import VectorCommitment.Instances.ArkMc.Binding
-import VectorCommitment.Contract
+import VectorCommitment.Contract.Lemmas
 
 /-! # The ark-mc construction as a vector commitment
 
@@ -104,13 +104,13 @@ theorem no_break (c : Config α) (n : Nat) (hcf : ∀ L ∈ c.levels, ¬ Collide
   simp only [checkBatch, ne₁, ne₂, Bool.false_eq_true, ite_false] at h₁ h₂
   exact hxy (no_conflict c b.cm n hcf h₁ h₂ hx' hy')
 
-/-- The deterministic contract, with binding error `0` against any oracle
+/-- Completeness and position binding, with binding error `0` against any oracle
 attacker, when the level hashers are collision-free for this instance's
 separators. For a real hash function the hypothesis fails; its binding error
 is bounded through `colliding_paths` (see `Security.lean`). -/
-theorem fulfils_of_collisionFree (c : Config α) (n : Nat) (hv : c.valid n = true)
+theorem complete_and_binding_of_collisionFree (c : Config α) (n : Nat) (hv : c.valid n = true)
     (hcf : ∀ L ∈ c.levels, ¬ Collides c n L) (σ : OracleSpec) (q : Nat) :
-    Fulfils (pureVerifierModel (instanceFor c n) σ) q 0 :=
+    Complete (instanceFor c n) ∧ PositionBinding (pureVerifierModel (instanceFor c n) σ) q 0 :=
   ⟨contract_complete c n hv, positionBinding_zero_of_no_break _ σ (no_break c n hcf) q⟩
 
 end ArkMc

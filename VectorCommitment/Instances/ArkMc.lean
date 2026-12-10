@@ -11,6 +11,7 @@ import VectorCommitment.Instances.ArkMc.Oracle
 import VectorCommitment.Instances.ArkMc.RomVerify
 import VectorCommitment.Instances.ArkMc.BindingRom
 import VectorCommitment.Instances.ArkMc.Extract
+import VectorCommitment.Instances.ArkMc.Implements
 import VectorCommitment.Instances.ArkMc.Privacy
 import VectorCommitment.Instances.ArkMc.Equivocation
 import VectorCommitment.Instances.ArkMc.CoinsCounter
