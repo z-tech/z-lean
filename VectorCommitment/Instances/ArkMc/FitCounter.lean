@@ -1,4 +1,5 @@
 import VectorCommitment.Instances.ArkMc.Privacy
+import VectorCommitment.Properties.Probability.LazyOracle
 
 /-! # `privacy_rom'` needs `hfit`
 
@@ -21,7 +22,7 @@ read, through `getElem?` lemmas.
 
 namespace ArkMc.FitCounter
 
-open VCContract VectorCommitment AdaptiveComp VectorCommitment.Probability
+open VCContract VectorCommitment AdaptiveComp VectorCommitment.Probability LazyOracle
 open scoped ENNReal
 
 /-! ## Oracle-program helpers -/
@@ -50,7 +51,7 @@ theorem evalAt_queryList (H : σ.Domain → σ.Range) :
 /-- A program that is `true` under every fixed oracle is `true` with probability one. -/
 theorem simulateQ_of_forall {c : AdaptiveComp σ Bool} (h : ∀ H, evalAt H c = true) :
     AdaptiveComp.simulateQ c = PMF.pure true := by
-  rw [ArkMc.Privacy.simulateQ_congr (c' := AdaptiveComp.ret true) (fun H => h H)]
+  rw [LazyOracle.simulateQ_congr (c' := AdaptiveComp.ret true) (fun H => h H)]
   simp [AdaptiveComp.simulateQ, PMF.pure_map]
 
 /-- Two queries at distinct points, compared: `false` has positive probability. -/
@@ -278,7 +279,7 @@ theorem realB : (pmF.honestCoins.bind fun c =>
       AdaptiveComp.ret (decide (a = b)))
   have : ∀ c, AdaptiveComp.simulateQ ((pmF.honest msgB c qsE).bind obs) = P := by
     intro c
-    refine ArkMc.Privacy.simulateQ_congr fun H => ?_
+    refine LazyOracle.simulateQ_congr fun H => ?_
     rw [evalAt_real, msgB_getD0, msgB_getD1]
     rfl
   simp only [this, PMF.bind_const]
@@ -314,7 +315,7 @@ end ArkMc.FitCounter
 
 namespace ArkMc
 
-open VCContract VectorCommitment VectorCommitment.Probability
+open VCContract VectorCommitment VectorCommitment.Probability LazyOracle
 open scoped ENNReal
 
 /-- **`privacy_rom'` without `hfit` is false.** Its statement with the

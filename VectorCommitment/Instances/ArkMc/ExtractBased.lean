@@ -1,5 +1,6 @@
 import VectorCommitment.Instances.ArkMc.BasedRom
 import VectorCommitment.Instances.ArkMc.Extract
+import VectorCommitment.Properties.Probability.LazyOracle
 
 /-! # Straightline extraction for salted trees
 
@@ -14,7 +15,7 @@ digest the commitment-time log, the cap or the extracted leaves mention.
 -/
 namespace ArkMc
 
-open VCContract VectorCommitment VectorCommitment.Probability
+open VCContract VectorCommitment VectorCommitment.Probability LazyOracle
 open scoped ENNReal
 
 variable {κ m s : Nat}

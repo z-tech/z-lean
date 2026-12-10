@@ -1,4 +1,5 @@
 import VectorCommitment.Instances.ArkMc.RomVerify
+import VectorCommitment.Properties.Probability.LazyOracle
 
 /-! # Straightline extraction for ark-mc in the random-oracle model
 
@@ -28,7 +29,7 @@ proof (`Counterexample.opening_ne_openProof`).
 -/
 namespace ArkMc
 
-open VCContract VectorCommitment VectorCommitment.Probability
+open VCContract VectorCommitment VectorCommitment.Probability LazyOracle
 open scoped ENNReal
 
 variable {κ : Nat}
@@ -188,13 +189,6 @@ theorem knows_of_none {α : Type} : ∀ {b : List (Option α)} {l : List (Option
   | o :: b, e :: l, h, hl => by
     simp only [List.any_cons, Bool.or_eq_false_iff] at h
     refine List.Forall₂.cons (fun y hy => by simp [hy] at h) (knows_of_none h.2 (by simpa using hl))
-
-theorem opt_bind_eq_some {α β : Type} {x : Option α} {f : α → Option β} {y : β} :
-    (x >>= f) = some y ↔ ∃ a, x = some a ∧ f a = some y := by
-  cases x <;> simp
-
-theorem opt_pure_eq {α : Type} {a b : α} : (pure a : Option α) = some b ↔ a = b := by
-  simp [pure]
 
 section Descent
 
@@ -568,147 +562,6 @@ theorem romCheckM_extract (hyp : DescentHyp r Lc hf good)
 
 end Descent
 
-/-! ## Lazy-oracle facts -/
-
-section Lazy
-
-variable {σ : OracleSpec} {α : Type}
-
-theorem lookup_mem {L : QueryLog σ} {x : σ.Domain} {y : σ.Range} (h : L.lookup x = some y) : (x, y) ∈ L := by
-  simp only [QueryLog.lookup, Option.map_eq_some_iff] at h
-  obtain ⟨e, he, rfl⟩ := h
-  have hx := List.find?_some he
-  simp only [decide_eq_true_eq] at hx
-  rw [← hx]
-  exact List.mem_of_find?_eq_some he
-
-theorem lookup_append' (L : QueryLog σ) (d x : σ.Domain) (r : σ.Range) :
-    (L.append d r).lookup x = if d = x then some r else L.lookup x := by
-  by_cases h : d = x
-  · subst h; simp [QueryLog.lookup, QueryLog.append]
-  · simp [QueryLog.lookup, QueryLog.append, h]
-
-/-- The final log of a lazy run extends the starting one. -/
-theorem run_suffix (c : AdaptiveComp σ α) :
-    ∀ (L : QueryLog σ) (p : α × QueryLog σ), p ∈ (c.run L).support → L <:+ p.2 := by
-  induction c with
-  | ret a =>
-    intro L p hp
-    simp only [AdaptiveComp.run_ret, PMF.support_pure, Set.mem_singleton_iff] at hp
-    subst hp; exact List.suffix_refl _
-  | call d k ih =>
-    intro L p hp
-    rw [AdaptiveComp.run] at hp
-    cases hlk : L.lookup d with
-    | some r => rw [hlk] at hp; exact ih r L p hp
-    | none =>
-      rw [hlk] at hp
-      simp only [PMF.support_bind, Set.mem_iUnion] at hp
-      obtain ⟨r, _, hpr⟩ := hp
-      exact (List.suffix_cons _ _).trans (ih r (L.append d r) p hpr)
-
-/-- A query first answered after the log `L₀` whose answer lies in `D`. -/
-def FreshHit (L₀ L : QueryLog σ) (D : Finset σ.Range) : Prop :=
-  ∃ x d, L₀.lookup x = none ∧ L.lookup x = some d ∧ d ∈ D
-
-/-- **A fresh answer hitting a fixed set.** Run from a log `L` that extends
-`L₀` (on lookups) and has no fresh hit yet, with every final log of length at
-most `q`, a program gives a fresh hit of `D` with probability at most
-`(q - |L|)·|D|/|R|`. -/
-theorem run_freshHit_le (L₀ : QueryLog σ) (D : Finset σ.Range) (q : Nat) (c : AdaptiveComp σ α) :
-    ∀ (L : QueryLog σ), (∀ x y, L₀.lookup x = some y → L.lookup x = some y) → ¬ FreshHit L₀ L D →
-      (∀ p ∈ (c.run L).support, p.2.length ≤ q) →
-      (c.run L).toOuterMeasure {p | FreshHit L₀ p.2 D}
-        ≤ ((q - L.length : ℕ) : ℝ≥0∞) * D.card / Fintype.card σ.Range := by
-  induction c with
-  | ret a =>
-    intro L _ hL _
-    simp only [AdaptiveComp.run_ret, PMF.toOuterMeasure_pure_apply, Set.mem_ofPred_eq]
-    split
-    · rename_i h; exact False.elim (hL h)
-    · exact zero_le
-  | call d k ih =>
-    intro L hpre hL hbud
-    cases hlk : L.lookup d with
-    | some r =>
-      have hrun : (AdaptiveComp.call d k).run L = (k r).run L := by rw [AdaptiveComp.run, hlk]
-      rw [hrun] at hbud ⊢
-      exact ih r L hpre hL hbud
-    | none =>
-      have hrun : (AdaptiveComp.call d k).run L
-          = (uniformAnswer σ.Range).bind (fun r => (k r).run (L.append d r)) := by
-        rw [AdaptiveComp.run, hlk]
-      rw [hrun] at hbud ⊢
-      classical
-      set N : ℝ≥0∞ := (Fintype.card σ.Range : ℝ≥0∞) with hN
-      have hcard : N ≠ 0 := by rw [hN]; simp [Fintype.card_ne_zero]
-      have hcardtop : N ≠ ⊤ := by rw [hN]; exact ENNReal.natCast_ne_top _
-      have hmlt : L.length < q := by
-        obtain ⟨r₀⟩ := (inferInstance : Nonempty σ.Range)
-        obtain ⟨p₀, hp₀⟩ := ((k r₀).run (L.append d r₀)).support_nonempty
-        have hmem : p₀ ∈ ((uniformAnswer σ.Range).bind (fun r => (k r).run (L.append d r))).support := by
-          rw [PMF.support_bind]
-          exact Set.mem_iUnion₂.mpr ⟨r₀, by simp [support_uniformAnswer], hp₀⟩
-        have h1 := hbud p₀ hmem
-        have h2 := run_length_le (k r₀) (L.append d r₀) p₀ hp₀
-        simp only [QueryLog.length_append] at h2
-        omega
-      set C : ℝ≥0∞ := ((q - (L.length + 1) : ℕ) : ℝ≥0∞) * D.card / N with hC
-      have hterm : ∀ r, ((k r).run (L.append d r)).toOuterMeasure {p | FreshHit L₀ p.2 D}
-          ≤ (if r ∈ D then (1 : ℝ≥0∞) else 0) + C := by
-        intro r
-        by_cases hr : r ∈ D
-        · simp only [hr, ↓reduceIte]
-          calc ((k r).run (L.append d r)).toOuterMeasure {p | FreshHit L₀ p.2 D}
-              ≤ ((k r).run (L.append d r)).toOuterMeasure Set.univ :=
-                ((k r).run (L.append d r)).toOuterMeasure_mono (Set.subset_univ _)
-            _ = 1 := (PMF.toOuterMeasure_apply_eq_one_iff _ _).mpr (Set.subset_univ _)
-            _ ≤ 1 + C := le_add_right le_rfl
-        · simp only [hr, ↓reduceIte, zero_add]
-          have hpre' : ∀ x y, L₀.lookup x = some y → (L.append d r).lookup x = some y :=
-            fun x y h => AdaptiveComp.lookup_append_of_lookup hlk (hpre x y h)
-          have hL' : ¬ FreshHit L₀ (L.append d r) D := by
-            rintro ⟨x, e, h0, h1, he⟩
-            rw [lookup_append'] at h1
-            split_ifs at h1 with hdx
-            · cases h1; exact hr he
-            · exact hL ⟨x, e, h0, h1, he⟩
-          have hbud' : ∀ p ∈ ((k r).run (L.append d r)).support, p.2.length ≤ q := by
-            intro p hp
-            refine hbud p ?_
-            rw [PMF.support_bind]
-            exact Set.mem_iUnion₂.mpr ⟨r, by simp [support_uniformAnswer], hp⟩
-          have := ih r (L.append d r) hpre' hL' hbud'
-          simpa only [QueryLog.length_append, hC] using this
-      rw [PMF.toOuterMeasure_bind_apply]
-      calc ∑' r, (uniformAnswer σ.Range) r
-              * ((k r).run (L.append d r)).toOuterMeasure {p | FreshHit L₀ p.2 D}
-          ≤ ∑' r, (uniformAnswer σ.Range) r * ((if r ∈ D then (1 : ℝ≥0∞) else 0) + C) :=
-            ENNReal.tsum_le_tsum (fun r => by gcongr; exact hterm r)
-        _ = ∑' r, ((uniformAnswer σ.Range) r * (if r ∈ D then (1 : ℝ≥0∞) else 0)
-              + (uniformAnswer σ.Range) r * C) := by simp_rw [mul_add]
-        _ = (∑' r, (uniformAnswer σ.Range) r * (if r ∈ D then (1 : ℝ≥0∞) else 0))
-              + (∑' r, (uniformAnswer σ.Range) r * C) := ENNReal.tsum_add
-        _ = (D.card : ℝ≥0∞) / N + C := by
-            congr 1
-            · rw [tsum_fintype]
-              simp_rw [uniformAnswer_apply, ← hN]
-              rw [← Finset.mul_sum, ENNReal.div_eq_inv_mul]
-              congr 1
-              simp
-            · rw [tsum_fintype]
-              simp_rw [uniformAnswer_apply, ← hN]
-              rw [← Finset.sum_mul, Finset.sum_const, Finset.card_univ, nsmul_eq_mul, ← hN,
-                ENNReal.mul_inv_cancel hcard hcardtop, one_mul]
-        _ = ((q - L.length : ℕ) : ℝ≥0∞) * D.card / N := by
-            rw [hC, ENNReal.div_add_div_same]
-            congr 1
-            rw [show q - L.length = (q - (L.length + 1)) + 1 by omega]
-            push_cast
-            ring
-
-end Lazy
-
 /-! ## Consistency with the extracted tree -/
 
 /-- **Consistency with the extracted tree** (book, Claim "consistency with the
@@ -789,134 +642,6 @@ theorem extract_consistent_or_bad (r : RomConfig κ) (n : Nat) {Lc Lf : QueryLog
     unfold RomConfig.mentioned
     exact Finset.mem_union_left _ (List.mem_toFinset.mpr hc)
 
-/-! ## The extraction game -/
-
-section Game
-
-variable {σ : OracleSpec} {α β γ : Type}
-
-theorem run_map_snd_bind_ret (c : AdaptiveComp σ α) (g : α → β) (L : QueryLog σ) :
-    ((c >>= fun a => pure (g a)).run L).map Prod.snd = (c.run L).map Prod.snd := by
-  change ((c.bind fun a => AdaptiveComp.ret (g a)).run L).map Prod.snd = _
-  rw [AdaptiveComp.run_bind, PMF.map_bind]
-  simp only [AdaptiveComp.run_ret, PMF.pure_map]
-  exact PMF.bind_pure_comp _ _
-
-theorem run_map_snd_bind_congr (X : AdaptiveComp σ α) (f₁ : α → AdaptiveComp σ β)
-    (f₂ : α → AdaptiveComp σ γ) (h : ∀ a L, ((f₁ a).run L).map Prod.snd = ((f₂ a).run L).map Prod.snd)
-    (L : QueryLog σ) : ((X >>= f₁).run L).map Prod.snd = ((X >>= f₂).run L).map Prod.snd := by
-  change ((X.bind f₁).run L).map Prod.snd = ((X.bind f₂).run L).map Prod.snd
-  rw [AdaptiveComp.run_bind, AdaptiveComp.run_bind, PMF.map_bind, PMF.map_bind]
-  simp only [h]
-
-theorem toOuterMeasure_eq_map (μ : PMF (α × QueryLog σ)) (P : QueryLog σ → Prop) :
-    μ.toOuterMeasure {x | P x.2} = (μ.map Prod.snd).toOuterMeasure {l | P l} := by
-  rw [PMF.toOuterMeasure_map_apply]; rfl
-
-theorem toOuterMeasure_logs_eq {μ : PMF (α × QueryLog σ)} {ν : PMF (β × QueryLog σ)}
-    (h : μ.map Prod.snd = ν.map Prod.snd) (P : QueryLog σ → Prop) :
-    μ.toOuterMeasure {x | P x.2} = ν.toOuterMeasure {x | P x.2} := by
-  have e1 : μ.toOuterMeasure {x | P x.2} = (μ.map Prod.snd).toOuterMeasure {l | P l} := by
-    rw [PMF.toOuterMeasure_map_apply]; rfl
-  have e2 : ν.toOuterMeasure {x | P x.2} = (ν.map Prod.snd).toOuterMeasure {l | P l} := by
-    rw [PMF.toOuterMeasure_map_apply]; rfl
-  rw [e1, e2, h]
-
-theorem og_logs (X : AdaptiveComp σ α) (f : α → AdaptiveComp σ Bool) (g : α → Bool → Bool)
-    (L : QueryLog σ) (P : QueryLog σ → Prop) :
-    ((X >>= fun a => f a >>= fun ok => pure (g a ok)).run L).toOuterMeasure {x | P x.2} =
-      ((X >>= f).run L).toOuterMeasure {x | P x.2} :=
-  toOuterMeasure_logs_eq (run_map_snd_bind_congr _ _ _ (fun _ L => run_map_snd_bind_ret _ _ L) _) P
-
-end Game
-
-/-- **The extraction game from collisions and fresh hits.** Let `E` be a
-candidate extractor and `D L cm` a set of at most `c + |L|·M` digests. If every
-accepted opening that contradicts `E` (commitment-time log `Lc`, final log
-`Lf`) gives a collision of `Lf` or a query first answered after `Lc` with an
-answer in `D Lc cm`, then `E` extracts with error
-`q(q-1)/2^(κ+1) + q·(c + q·M)/2^κ`. -/
-theorem extractable_of_collision_or_freshHit {V : Type} [VectorCommitment V] {I : Instance V}
-    (vm : VerifierModel I (byteOracle κ)) (q c M : Nat)
-    (E : QueryLog (byteOracle κ) → Commitment V → Message I)
-    (D : QueryLog (byteOracle κ) → Commitment V → Finset (byteOracle κ).Range)
-    (hD : ∀ L cm, (D L cm).card ≤ c + L.length * M)
-    (h : ∀ (Lc Lf : QueryLog (byteOracle κ)) (cm : Commitment V) (claim : Claim I),
-      Lc <:+ Lf → (∀ x y, Lc.lookup x = some y → Lf.lookup x = some y) →
-      AdaptiveComp.evalLog Lf (vm.verify cm claim) = some true →
-      ∀ ix ∈ claim.qs.val.zip claim.answers.toList, ix.2 ≠ (E Lc cm).get ix.1 →
-      QueryLog.hasCollision Lf ∨ FreshHit Lc Lf (D Lc cm)) :
-    Extractable vm q ((q : ℝ≥0∞) * (q - 1) / 2 ^ (κ + 1) + ((q * (c + q * M) : ℕ) : ℝ≥0∞) / 2 ^ κ) := by
-  classical
-  refine ⟨E, fun S cp op hbud => ?_⟩
-  unfold extractionGame
-  -- the open phase with the verification, as budgeted
-  let G2 : (Commitment V × S) → AdaptiveComp (byteOracle κ) Bool :=
-    fun v => op v.2 >>= fun claim => vm.verify v.1 claim
-  let A : (Commitment V × S) × QueryLog (byteOracle κ) → ℝ≥0∞ :=
-    fun p => ((G2 p.1).run p.2).toOuterMeasure {x | QueryLog.hasCollision x.2}
-  let B : (Commitment V × S) × QueryLog (byteOracle κ) → ℝ≥0∞ :=
-    fun p => ((G2 p.1).run p.2).toOuterMeasure {x | FreshHit p.2 x.2 (D p.2 p.1.1)}
-  rw [PMF.bind_apply]
-  calc ∑' p, (cp.run QueryLog.empty) p * _
-      ≤ ∑' p, (cp.run QueryLog.empty) p * (A p + B p) := by
-        refine ENNReal.tsum_le_tsum fun p => mul_le_mul_right ?_ _
-        rw [← PMF.toOuterMeasure_apply_singleton, PMF.toOuterMeasure_map_apply]
-        calc _ ≤ _ := PMF.toOuterMeasure_mono _ (t := {x | QueryLog.hasCollision x.2} ∪
-                {x | FreshHit p.2 x.2 (D p.2 p.1.1)}) ?_
-          _ ≤ _ := MeasureTheory.measure_union_le _ _
-          _ = A p + B p := by
-            congr 1
-            · convert og_logs (op p.1.2) (fun claim => vm.verify p.1.1 claim) _ p.2
-                (fun l => QueryLog.hasCollision l) using 2
-            · convert og_logs (op p.1.2) (fun claim => vm.verify p.1.1 claim) _ p.2
-                (fun l => FreshHit p.2 l (D p.2 p.1.1)) using 2
-        rintro x ⟨hx, hsupp⟩
-        simp only [Set.mem_preimage, Set.mem_singleton_iff] at hx
-        obtain ⟨hev, hpre⟩ := AdaptiveComp.evalLog_of_run _ p.2 x hsupp
-        have hsuf := run_suffix _ p.2 x hsupp
-        rw [hx, AdaptiveComp.evalLog_bind, opt_bind_eq_some] at hev
-        obtain ⟨cl, _, hev⟩ := hev
-        rw [AdaptiveComp.evalLog_bind, opt_bind_eq_some] at hev
-        obtain ⟨ok, hok, hev⟩ := hev
-        rw [AdaptiveComp.evalLog_pure, opt_pure_eq, Bool.and_eq_true, decide_eq_true_eq] at hev
-        obtain ⟨rfl, ix, hix, hne⟩ := hev
-        exact h _ _ _ _ hsuf hpre hok ix hix hne
-    _ = ∑' p, (cp.run QueryLog.empty) p * A p + ∑' p, (cp.run QueryLog.empty) p * B p := by
-        simp_rw [mul_add]; exact ENNReal.tsum_add
-    _ ≤ (q : ℝ≥0∞) * (q - 1) / 2 ^ (κ + 1) + ((q * (c + q * M) : ℕ) : ℝ≥0∞) / 2 ^ κ := by
-        gcongr
-        · have hG := coupling_trace_le_collisionBound _ q hbud
-          refine le_of_eq_of_le ?_ hG
-          change _ = ((cp.bind fun p => op p.2 >>= fun claim => vm.verify p.1 claim).run _).toOuterMeasure _
-          rw [AdaptiveComp.run_bind, PMF.toOuterMeasure_bind_apply]
-        · have hcard : Fintype.card (byteOracle κ).Range = 2 ^ κ := by
-            show Fintype.card (List.Vector Bool κ) = 2 ^ κ
-            rw [Fintype.card_congr (Equiv.vectorEquivFin Bool κ), Fintype.card_fun,
-              Fintype.card_fin, Fintype.card_bool]
-          calc ∑' p, (cp.run QueryLog.empty) p * B p
-              ≤ ∑' p, (cp.run QueryLog.empty) p * (((q * (c + q * M) : ℕ) : ℝ≥0∞) / 2 ^ κ) := by
-                refine ENNReal.tsum_le_tsum fun p => ?_
-                by_cases hp : p ∈ (cp.run QueryLog.empty).support
-                · refine mul_le_mul_right ?_ _
-                  have hb := run_freshHit_le p.2 (D p.2 p.1.1) q (G2 p.1) p.2 (fun _ _ h => h)
-                    (fun ⟨x, d, h0, h1, _⟩ => by rw [h0] at h1; cases h1) ?_
-                  · refine hb.trans ?_
-                    rw [hcard, Nat.cast_pow, Nat.cast_ofNat, ← Nat.cast_mul]
-                    have H : (q - p.2.length) * (D p.2 p.1.1).card ≤ q * (c + q * M) := by
-                      rcases le_or_gt p.2.length q with hl | hl
-                      · exact Nat.mul_le_mul (Nat.sub_le _ _) ((hD _ _).trans (Nat.add_le_add_left
-                          (Nat.mul_le_mul_right _ hl) _))
-                      · rw [Nat.sub_eq_zero_of_le hl.le, zero_mul]; exact Nat.zero_le _
-                    exact ENNReal.div_le_div_right (by exact_mod_cast H) _
-                  · intro y hy
-                    apply hbud
-                    change y ∈ ((cp.bind fun p => op p.2 >>= fun claim => vm.verify p.1 claim).run _).support
-                    rw [AdaptiveComp.run_bind, PMF.mem_support_bind_iff]
-                    exact ⟨p, hp, hy⟩
-                · rw [(PMF.apply_eq_zero_iff _ _).mpr hp, zero_mul, zero_mul]
-            _ = _ := by rw [ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
-
 theorem extractable_rom_canonical_tight (r : RomConfig κ) (n : Nat) (H₀ : List UInt8 → Digest κ) (q : Nat) :
     Extractable (romVerifier r n H₀) q
       ((q : ℝ≥0∞) * (q - 1) / 2 ^ (κ + 1) + ((q * (r.capWidth + q * r.maxArity) : ℕ) : ℝ≥0∞) / 2 ^ κ) :=
@@ -966,7 +691,6 @@ theorem multi_extractable_rom_canonical (r₁ r₂ : RomConfig κ) (n₁ n₂ : 
           ((q + r₂.capWidth : ℝ≥0∞) ^ 2 * (r₂.maxArity + 1)) / 2 ^ κ :=
   multi_extractable_rom r₁ r₂ n₁ n₂ (romVerifier r₁ n₁ H₀) (romVerifier r₂ n₂ H₀) q _ _
     (extractable_rom_canonical r₁ n₁ H₀ q) (extractable_rom_canonical r₂ n₂ H₀ q)
-
 
 /-! ## The accepted proof is the canonical opening of the extracted trapdoor -/
 
@@ -1262,8 +986,6 @@ theorem verifyUpM_open (hyp : DescentHyp r Lc hf good)
     exact congrArg₂ List.cons hsib ih
 
 end Opening
-
-
 
 theorem lookup_zip_isSome {α : Type} (i : Nat) : ∀ (qs : List Nat) (vs : List α), vs.length = qs.length →
     ((qs.zip vs).lookup i).isSome = qs.contains i

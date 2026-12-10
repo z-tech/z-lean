@@ -7,7 +7,6 @@ import VectorCommitment.Instances.ArkMc.Placement
 import VectorCommitment.Instances.ArkMc.Based
 import VectorCommitment.Instances.ArkMc.BasedContract
 import VectorCommitment.Instances.ArkMc.Security
-import VectorCommitment.Instances.ArkMc.Oracle
 import VectorCommitment.Instances.ArkMc.RomVerify
 import VectorCommitment.Instances.ArkMc.BindingRom
 import VectorCommitment.Instances.ArkMc.Extract

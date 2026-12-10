@@ -30,7 +30,7 @@ import VectorCommitment
 | [`Contract.lean`](Contract.lean), [`Contract/`](Contract/) | `VCContract`: the contract, `NonHiding` (completeness, position binding, extractability) and `Hiding` (adds hiding and equivocation). See [`CONTRACT.md`](CONTRACT.md) |
 | [`Instances/ArkMc/`](Instances/ArkMc/) | ark-mc: the construction and its proof that it implements the contract. See [`ARK_MC.md`](ARK_MC.md) |
 | [`Instances/`](Instances/) | The separated forest as a contract instance, and its byte sizes |
-| [`Properties/`](Properties/) | The random-oracle model and its adaptive collision bound, and the separated forest's path lemma |
+| [`Properties/`](Properties/) | The random-oracle model and its adaptive collision bound, the lazy random-oracle library (`LazyOracle/`), and the separated forest's path lemma |
 | [`Tests/`](Tests/) | `native_decide` tests of the separated forest, including a BLAKE3 fixture |
 
 ## Status

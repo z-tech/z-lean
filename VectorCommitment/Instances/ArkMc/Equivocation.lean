@@ -1,6 +1,6 @@
 import VectorCommitment.Instances.ArkMc.Security
 import VectorCommitment.Instances.ArkMc.Privacy
-import VectorCommitment.Instances.ArkMc.Oracle
+import VectorCommitment.Properties.Probability.LazyOracle
 
 /-! # Equivocation of the based construction
 
@@ -71,638 +71,19 @@ hypotheses are those of `privacy_rom'`:
 (`ideal_tau`), the ideal world is the honest world of `msg` with the unopened
 leaf entries erased. The real world keeps only the entries its honest run
 reads (`hidPts`), so the two worlds agree until the observer queries `hidPts`
-(`Oracle.untilBad_bind`); lazy and eager sampling agree (`eager`). A third
+(`LazyOracle.untilBad_bind`); lazy and eager sampling agree (`eager`). A third
 relabelling moves the unopened salts to `fixed` (`hit_rho`), so the view no
-longer depends on them, and `Oracle.hit_guess_salted` bounds that event by
+longer depends on them, and `LazyOracle.hit_guess_salted` bounds that event by
 `q·(#unopened)/2^s ≤ n·q/2^s`. `equivocation_prom_tight` states the book's
 bound `n·q/2^s + V·q/2^κ`, with no privacy hypothesis.
 -/
 
 namespace ArkMc.Equiv
 
-open AdaptiveComp VCContract VectorCommitment VectorCommitment.Probability
+open AdaptiveComp VCContract VectorCommitment VectorCommitment.Probability LazyOracle
 open scoped ENNReal
 
 variable {σ : OracleSpec} {α : Type}
-
-/-! ## Lazy random-oracle lemmas -/
-
-/-- `run` depends on the starting log only through its lookups (result marginal). -/
-theorem run_congr (c : AdaptiveComp σ α) : ∀ (L₁ L₂ : QueryLog σ), L₁.lookup = L₂.lookup →
-    (c.run L₁).map Prod.fst = (c.run L₂).map Prod.fst := by
-  induction c with
-  | ret a => intro L₁ L₂ _; rw [AdaptiveComp.run_ret, AdaptiveComp.run_ret, PMF.pure_map, PMF.pure_map]
-  | call d k ih =>
-    intro L₁ L₂ h
-    have hd : L₁.lookup d = L₂.lookup d := congrFun h d
-    simp only [AdaptiveComp.run, hd]
-    cases hl : L₂.lookup d with
-    | some r => exact ih r L₁ L₂ h
-    | none =>
-      simp only [PMF.map_bind]
-      congr 1; funext r
-      exact ih r _ _ (by funext x; simp only [Oracle.lookup_append, h])
-
-/-- Pre-sampling one fresh point does not change the result distribution. -/
-theorem presample_one (c : AdaptiveComp σ α) : ∀ (L : QueryLog σ) (d : σ.Domain), L.lookup d = none →
-    (c.run L).map Prod.fst =
-      (uniformAnswer σ.Range).bind fun h => (c.run (L.append d h)).map Prod.fst := by
-  induction c with
-  | ret a =>
-    intro L d _
-    simp only [AdaptiveComp.run_ret, PMF.pure_map, PMF.bind_const]
-  | call d' k ih =>
-    intro L d hd
-    simp only [AdaptiveComp.run]
-    cases hL : L.lookup d' with
-    | some r =>
-      have : ∀ h, (L.append d h).lookup d' = some r := by
-        intro h; rw [Oracle.lookup_append]; split_ifs with e
-        · subst e; rw [hd] at hL; cases hL
-        · exact hL
-      simp only [this]
-      exact ih r L d hd
-    | none =>
-      by_cases e : d' = d
-      · subst e
-        simp only [Oracle.lookup_append, ite_true, PMF.map_bind]
-      · have h1 : ∀ h, (L.append d h).lookup d' = none := by
-          intro h; rw [Oracle.lookup_append, ite_eq_right (Ne.symm e)]; exact hL
-        simp only [h1, PMF.map_bind]
-        have h2 : ∀ r, (L.append d' r).lookup d = none := by
-          intro r; rw [Oracle.lookup_append, ite_eq_right e]; exact hd
-        simp only [fun r => ih r (L.append d' r) d (h2 r)]
-        rw [PMF.bind_comm]
-        congr 1; funext h; congr 1; funext r
-        exact run_congr _ _ _ (by
-          funext x; simp only [Oracle.lookup_append]
-          by_cases h3 : d' = x <;> by_cases h4 : d = x <;> simp_all)
-
-/-- Sample fresh uniform answers for the points `ds`, in order, onto `L`. -/
-noncomputable def presample : List σ.Domain → QueryLog σ → PMF (QueryLog σ)
-  | [], L => PMF.pure L
-  | d :: ds, L => (uniformAnswer σ.Range).bind fun h => presample ds (L.append d h)
-
-theorem presample_run (c : AdaptiveComp σ α) : ∀ (ds : List σ.Domain) (L : QueryLog σ),
-    ds.Nodup → (∀ d ∈ ds, L.lookup d = none) →
-    (c.run L).map Prod.fst = (presample ds L).bind fun T => (c.run T).map Prod.fst := by
-  intro ds
-  induction ds with
-  | nil => intro L _ _; simp [presample]
-  | cons d ds ih =>
-    intro L hnd hL
-    rw [presample_one c L d (hL d (by simp))]
-    simp only [presample, PMF.bind_bind]
-    congr 1; funext h
-    refine ih _ (List.nodup_cons.mp hnd).2 fun d' hd' => ?_
-    have : d ≠ d' := fun e => (List.nodup_cons.mp hnd).1 (e ▸ hd')
-    rw [Oracle.lookup_append, ite_eq_right this]; exact hL d' (by simp [hd'])
-
-theorem presample_lookup_not_mem : ∀ (ds : List σ.Domain) (L T : QueryLog σ),
-    T ∈ (presample ds L).support → ∀ x ∉ ds, T.lookup x = L.lookup x := by
-  intro ds
-  induction ds with
-  | nil => intro L T hT x _; simp [presample] at hT; rw [hT]
-  | cons d ds ih =>
-    intro L T hT x hx
-    simp only [presample, PMF.support_bind, Set.mem_iUnion] at hT
-    obtain ⟨h, _, hT⟩ := hT
-    rw [ih _ _ hT x (fun m => hx (by simp [m])), Oracle.lookup_append,
-      ite_eq_right (fun e => hx (by simp [e]))]
-
-theorem presample_lookup_mem : ∀ (ds : List σ.Domain) (L T : QueryLog σ),
-    T ∈ (presample ds L).support → ∀ x ∈ ds, ∃ v, T.lookup x = some v := by
-  intro ds
-  induction ds with
-  | nil => intro L T _ x hx; simp at hx
-  | cons d ds ih =>
-    intro L T hT x hx
-    simp only [presample, PMF.support_bind, Set.mem_iUnion] at hT
-    obtain ⟨h, _, hT⟩ := hT
-    by_cases hm : x ∈ ds
-    · exact ih _ _ hT x hm
-    · have : x = d := by simpa [hm] using hx
-      subst this
-      exact ⟨h, by rw [presample_lookup_not_mem _ _ _ hT x hm, Oracle.lookup_append, ite_eq_left rfl]⟩
-
-/-- Runs only extend the cache. -/
-theorem run_lookup_of_mem (c : AdaptiveComp σ α) : ∀ (L : QueryLog σ) (p : α × QueryLog σ),
-    p ∈ (c.run L).support → ∀ x v, L.lookup x = some v → p.2.lookup x = some v := by
-  induction c with
-  | ret a => intro L p hp x v h; simp at hp; rw [hp]; exact h
-  | call d k ih =>
-    intro L p hp x v h
-    simp only [AdaptiveComp.run] at hp
-    cases hL : L.lookup d with
-    | some r => rw [hL] at hp; exact ih r L p hp x v h
-    | none =>
-      rw [hL] at hp
-      simp only [PMF.support_bind, Set.mem_iUnion] at hp
-      obtain ⟨r, _, hp⟩ := hp
-      refine ih r _ p hp x v ?_
-      rw [Oracle.lookup_append, ite_eq_right]; · exact h
-      rintro rfl; rw [hL] at h; cases h
-
-theorem toOuterMeasure_le_of_support {β : Type} (p : PMF β) {s t : Set β}
-    (h : ∀ x ∈ p.support, x ∈ s → x ∈ t) : p.toOuterMeasure s ≤ p.toOuterMeasure t := by
-  rw [PMF.toOuterMeasure_apply, PMF.toOuterMeasure_apply]
-  refine ENNReal.tsum_le_tsum fun x => ?_
-  by_cases hx : x ∈ s
-  · by_cases hp : x ∈ p.support
-    · simp [Set.indicator, hx, h x hp hx]
-    · rw [PMF.mem_support_iff, not_not] at hp; simp [Set.indicator, hp]
-  · simp [Set.indicator, hx]
-
-open Classical in
-/-- A fresh pre-sampled point hits a fixed value with probability `1/|R|`. -/
-theorem presample_hit : ∀ (ds : List σ.Domain) (L : QueryLog σ) (b : σ.Domain) (v : σ.Range),
-    ds.Nodup → b ∈ ds →
-    (presample ds L).toOuterMeasure {T | T.lookup b = some v} ≤ (Fintype.card σ.Range : ℝ≥0∞)⁻¹ := by
-  intro ds
-  induction ds with
-  | nil => intro _ _ _ _ hb; simp at hb
-  | cons d ds ih =>
-    intro L b v hnd hb
-    simp only [presample, PMF.toOuterMeasure_bind_apply]
-    have hnd' := List.nodup_cons.mp hnd
-    by_cases e : b = d
-    · subst e
-      calc ∑' h, uniformAnswer σ.Range h *
-            (presample ds (L.append b h)).toOuterMeasure {T | T.lookup b = some v}
-          ≤ ∑' h, uniformAnswer σ.Range h * (if h = v then 1 else 0) := by
-            refine ENNReal.tsum_le_tsum fun h => ?_
-            gcongr
-            split_ifs with hv
-            · exact (PMF.toOuterMeasure_mono _ (Set.subset_univ _)).trans
-                (le_of_eq ((PMF.toOuterMeasure_apply_eq_one_iff _ _).mpr (Set.subset_univ _)))
-            · refine le_of_eq ((PMF.toOuterMeasure_apply_eq_zero_iff _ _).mpr ?_)
-              rw [Set.disjoint_left]
-              intro T hT hT'
-              rw [Set.mem_ofPred_eq, presample_lookup_not_mem _ _ _ hT b hnd'.1, Oracle.lookup_append,
-                ite_eq_left rfl] at hT'
-              exact hv (Option.some.inj hT')
-        _ = (Fintype.card σ.Range : ℝ≥0∞)⁻¹ := by
-            rw [tsum_fintype]; simp [uniformAnswer_apply]
-    · have hb' : b ∈ ds := by simpa [e] using hb
-      calc ∑' h, uniformAnswer σ.Range h *
-            (presample ds (L.append d h)).toOuterMeasure {T | T.lookup b = some v}
-          ≤ ∑' h, uniformAnswer σ.Range h * (Fintype.card σ.Range : ℝ≥0∞)⁻¹ :=
-            ENNReal.tsum_le_tsum fun h => by gcongr; exact ih _ b v hnd'.2 hb'
-        _ = _ := by rw [ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
-
-/-- Two distinct fresh pre-sampled points agree with probability `≤ 1/|R|`. -/
-theorem presample_eq_le : ∀ (ds : List σ.Domain) (L : QueryLog σ) (a b : σ.Domain),
-    ds.Nodup → a ∈ ds → b ∈ ds → a ≠ b →
-    (presample ds L).toOuterMeasure {T | T.lookup a = T.lookup b} ≤
-      (Fintype.card σ.Range : ℝ≥0∞)⁻¹ := by
-  intro ds
-  induction ds with
-  | nil => intro _ _ _ _ ha; simp at ha
-  | cons d ds ih =>
-    intro L a b hnd ha hb hab
-    simp only [presample, PMF.toOuterMeasure_bind_apply]
-    have hnd' := List.nodup_cons.mp hnd
-    have key : ∀ (a b : σ.Domain), a = d → b ∈ ds →
-        ∑' h, uniformAnswer σ.Range h *
-          (presample ds (L.append d h)).toOuterMeasure {T | T.lookup a = T.lookup b} ≤
-          (Fintype.card σ.Range : ℝ≥0∞)⁻¹ := by
-      intro a b ea hb2
-      subst ea
-      calc ∑' h, uniformAnswer σ.Range h *
-            (presample ds (L.append a h)).toOuterMeasure {T | T.lookup a = T.lookup b}
-          ≤ ∑' h, uniformAnswer σ.Range h * (Fintype.card σ.Range : ℝ≥0∞)⁻¹ := by
-            refine ENNReal.tsum_le_tsum fun h => ?_
-            gcongr
-            refine le_trans (toOuterMeasure_le_of_support _ (t := {T | T.lookup b = some h})
-              fun T hT hT' => ?_) (presample_hit _ _ b h hnd'.2 hb2)
-            simp only [Set.mem_ofPred_eq] at hT' ⊢
-            rw [← hT', presample_lookup_not_mem _ _ _ hT a hnd'.1, Oracle.lookup_append, ite_eq_left rfl]
-        _ = _ := by rw [ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
-    by_cases ea : a = d
-    · exact key a b ea (by simpa [ea ▸ hab |>.symm] using hb)
-    by_cases eb : b = d
-    · have := key b a eb (by simpa [ea] using ha)
-      simpa only [eq_comm] using this
-    · calc ∑' h, uniformAnswer σ.Range h *
-            (presample ds (L.append d h)).toOuterMeasure {T | T.lookup a = T.lookup b}
-          ≤ ∑' h, uniformAnswer σ.Range h * (Fintype.card σ.Range : ℝ≥0∞)⁻¹ :=
-            ENNReal.tsum_le_tsum fun h => by
-              gcongr; exact ih _ a b hnd'.2 (by simpa [ea] using ha) (by simpa [eb] using hb) hab
-        _ = _ := by rw [ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
-
-/-- An opening stage followed by one query of a cached point, accepting iff the
-cached answer passes `g`, accepts only if `P` holds. -/
-theorem final_query_le {Pf : Type} (op : AdaptiveComp σ Pf) (x : Pf → σ.Domain)
-    (g : Pf → σ.Range → Bool) (L : QueryLog σ) (t : Pf → σ.Range)
-    (hL : ∀ pf, L.lookup (x pf) = some (t pf)) (P : Prop) [Decidable P]
-    (hP : ∀ pf, g pf (t pf) = true → P) :
-    ((op.bind fun pf => AdaptiveComp.call (x pf) fun h => AdaptiveComp.ret (g pf h)).run L).map
-      Prod.fst true ≤ if P then 1 else 0 := by
-  split_ifs with hp
-  · exact PMF.coe_le_one _ _
-  · refine le_of_eq ((PMF.apply_eq_zero_iff _ _).mpr ?_)
-    rw [PMF.support_map]
-    rintro ⟨w, hw, hw1⟩
-    rw [AdaptiveComp.run_bind, PMF.support_bind] at hw
-    simp only [Set.mem_iUnion] at hw
-    obtain ⟨u, hu, hw⟩ := hw
-    have hl := run_lookup_of_mem op L u hu (x u.1) (t u.1) (hL u.1)
-    simp only [AdaptiveComp.run, hl, PMF.support_pure, Set.mem_singleton_iff] at hw
-    subst hw
-    exact hp (hP u.1 hw1)
-
-open Classical in
-/-- **Two openings of one non-programmed commitment.** A commitment stage
-followed, in two separate experiments, by openings that must hit the cap under
-two disjoint families of oracle points (`d₀ r`, `d₁ r` for salts `r`): the two
-acceptance probabilities sum to at most `1 + |Salt|²/|R|`. -/
-theorem two_openings_le {Salt C S Pf : Type} [Fintype Salt]
-    (d₀ d₁ : Salt → σ.Domain) (ds : List σ.Domain) (hnd : ds.Nodup)
-    (h₀ : ∀ r, d₀ r ∈ ds) (h₁ : ∀ r, d₁ r ∈ ds) (hne : ∀ r r', d₀ r ≠ d₁ r')
-    (acc : C → σ.Range → Bool) (hacc : ∀ c a b, acc c a = true → acc c b = true → a = b)
-    (salt : Pf → Salt)
-    (prog : AdaptiveComp σ (C × S)) (op₀ op₁ : S → AdaptiveComp σ Pf) :
-    simulateQ ((prog.bind fun p => (op₀ p.2).bind fun pf => AdaptiveComp.ret (p.1, pf)).bind
-        fun v => AdaptiveComp.call (d₀ (salt v.2)) fun h => AdaptiveComp.ret (acc v.1 h))
-        true +
-    simulateQ ((prog.bind fun p => (op₁ p.2).bind fun pf => AdaptiveComp.ret (p.1, pf)).bind
-        fun v => AdaptiveComp.call (d₁ (salt v.2)) fun h => AdaptiveComp.ret (acc v.1 h))
-        true ≤
-      1 + (Fintype.card Salt : ℝ≥0∞) ^ 2 * (Fintype.card σ.Range : ℝ≥0∞)⁻¹ := by
-  set N := (Fintype.card σ.Range : ℝ≥0∞)⁻¹
-  -- reassociate
-  have e : ∀ (d : Salt → σ.Domain) (op : S → AdaptiveComp σ Pf),
-      ((prog.bind fun p => (op p.2).bind fun pf => AdaptiveComp.ret (p.1, pf)).bind
-        fun v => AdaptiveComp.call (d (salt v.2)) fun h => AdaptiveComp.ret (acc v.1 h)) =
-      prog.bind fun p => (op p.2).bind fun pf =>
-        AdaptiveComp.call (d (salt pf)) fun h => AdaptiveComp.ret (acc p.1 h) := by
-    intro d op
-    rw [ArkMc.bind_assoc']
-    congr 1; funext p
-    rw [ArkMc.bind_assoc']
-    rfl
-  rw [e, e]
-  set π := presample ds (QueryLog.empty : QueryLog σ)
-  have hpre : ∀ {β : Type} (c : AdaptiveComp σ β),
-      simulateQ c = π.bind fun T => (c.run T).map Prod.fst := fun c =>
-    presample_run c ds _ hnd fun _ _ => rfl
-  rw [hpre, hpre, PMF.bind_apply, PMF.bind_apply, ← ENNReal.tsum_add]
-  set B : Set (QueryLog σ) := {T | ∃ r r', T.lookup (d₀ r) = T.lookup (d₁ r')}
-  -- per table
-  have hT : ∀ T ∈ π.support,
-      ((prog.bind fun p => (op₀ p.2).bind fun pf =>
-          AdaptiveComp.call (d₀ (salt pf)) fun h => AdaptiveComp.ret (acc p.1 h)).run T).map
-          Prod.fst true +
-      ((prog.bind fun p => (op₁ p.2).bind fun pf =>
-          AdaptiveComp.call (d₁ (salt pf)) fun h => AdaptiveComp.ret (acc p.1 h)).run T).map
-          Prod.fst true ≤ 1 + B.indicator 1 T := by
-    intro T hTs
-    have hv : ∀ (d : Salt → σ.Domain), (∀ r, d r ∈ ds) → ∃ tv : Salt → σ.Range,
-        ∀ r, T.lookup (d r) = some (tv r) := by
-      intro d hd
-      exact ⟨fun r => Classical.choose (presample_lookup_mem ds _ T hTs (d r) (hd r)),
-        fun r => Classical.choose_spec (presample_lookup_mem ds _ T hTs (d r) (hd r))⟩
-    obtain ⟨t₀, ht₀⟩ := hv d₀ h₀
-    obtain ⟨t₁, ht₁⟩ := hv d₁ h₁
-    set μ := prog.run T
-    have hstage : ∀ (d : Salt → σ.Domain) (op : S → AdaptiveComp σ Pf) (tv : Salt → σ.Range),
-        (∀ r, T.lookup (d r) = some (tv r)) →
-        ((prog.bind fun p => (op p.2).bind fun pf =>
-          AdaptiveComp.call (d (salt pf)) fun h => AdaptiveComp.ret (acc p.1 h)).run T).map
-          Prod.fst true ≤
-          ∑' u, μ u * (if ∃ r, acc u.1.1 (tv r) = true then 1 else 0) := by
-      intro d op tv htv
-      rw [AdaptiveComp.run_bind, PMF.map_bind, PMF.bind_apply]
-      refine ENNReal.tsum_le_tsum fun u => ?_
-      by_cases hu : u ∈ μ.support
-      · gcongr
-        exact final_query_le (op u.1.2) (fun pf => d (salt pf))
-          (fun _ h => acc u.1.1 h) u.2 (fun pf => tv (salt pf))
-          (fun pf => run_lookup_of_mem prog T u hu _ _ (htv _)) _
-          (fun pf hpf => ⟨salt pf, hpf⟩)
-      · rw [PMF.mem_support_iff, not_not] at hu
-        have hu' : prog.run T u = 0 := hu
-        simp [hu']
-    refine (add_le_add (hstage d₀ op₀ t₀ ht₀) (hstage d₁ op₁ t₁ ht₁)).trans ?_
-    rw [← ENNReal.tsum_add]
-    calc ∑' u, (μ u * (if ∃ r, acc u.1.1 (t₀ r) = true then 1 else 0) +
-            μ u * (if ∃ r, acc u.1.1 (t₁ r) = true then 1 else 0))
-        ≤ ∑' u, μ u * (1 + B.indicator 1 T) := by
-          refine ENNReal.tsum_le_tsum fun u => ?_
-          rw [← mul_add]
-          refine mul_le_mul_of_nonneg_left ?_ zero_le
-          by_cases a : ∃ r, acc u.1.1 (t₀ r) = true <;> by_cases b : ∃ r, acc u.1.1 (t₁ r) = true
-          · obtain ⟨r, hr⟩ := a; obtain ⟨r', hr'⟩ := b
-            have hB : T ∈ B := ⟨r, r', by rw [ht₀, ht₁, hacc _ _ _ hr hr']⟩
-            rw [ite_eq_left ⟨r, hr⟩, ite_eq_left ⟨r', hr'⟩, Set.indicator_of_mem hB]
-            simp
-          all_goals simp [a, b]
-      _ = 1 + B.indicator 1 T := by rw [ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
-  calc ∑' T, (π T * ((prog.bind fun p => (op₀ p.2).bind fun pf =>
-          AdaptiveComp.call (d₀ (salt pf)) fun h => AdaptiveComp.ret (acc p.1 h)).run T).map
-          Prod.fst true +
-        π T * ((prog.bind fun p => (op₁ p.2).bind fun pf =>
-          AdaptiveComp.call (d₁ (salt pf)) fun h => AdaptiveComp.ret (acc p.1 h)).run T).map
-          Prod.fst true)
-      ≤ ∑' T, π T * (1 + B.indicator 1 T) := by
-        refine ENNReal.tsum_le_tsum fun T => ?_
-        rw [← mul_add]
-        by_cases hTs : T ∈ π.support
-        · exact mul_le_mul_of_nonneg_left (hT T hTs) zero_le
-        · rw [PMF.mem_support_iff, not_not] at hTs; simp [hTs]
-    _ = 1 + π.toOuterMeasure B := by
-        simp only [mul_add, mul_one, ENNReal.tsum_add, PMF.tsum_coe, PMF.toOuterMeasure_apply]
-        congr 1
-        refine tsum_congr fun T => ?_
-        by_cases h : T ∈ B <;> simp [h]
-    _ ≤ 1 + (Fintype.card Salt : ℝ≥0∞) ^ 2 * N := by
-        gcongr
-        have hB : B = ⋃ r, ⋃ r', {T : QueryLog σ | T.lookup (d₀ r) = T.lookup (d₁ r')} := by
-          ext T; simp [B]
-        rw [hB]
-        refine (MeasureTheory.measure_iUnion_fintype_le _ _).trans ?_
-        calc ∑ r, π.toOuterMeasure (⋃ r', {T : QueryLog σ | T.lookup (d₀ r) = T.lookup (d₁ r')})
-            ≤ ∑ _r : Salt, ∑ _r' : Salt, N := by
-              refine Finset.sum_le_sum fun r _ => (MeasureTheory.measure_iUnion_fintype_le _ _).trans ?_
-              exact Finset.sum_le_sum fun r' _ =>
-                presample_eq_le ds _ _ _ hnd (h₀ r) (h₁ r') (hne r r')
-          _ = (Fintype.card Salt : ℝ≥0∞) ^ 2 * N := by
-              simp [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, sq, mul_assoc]
-
-/-! ## Eager tables -/
-
-section Eager
-
-variable {β : Type}
-
-/-- Every oracle input appearing anywhere in a program (finite: finite answers). -/
-noncomputable def points : AdaptiveComp σ α → Finset σ.Domain
-  | .ret _ => ∅
-  | .call d k => insert d (Finset.univ.biUnion fun r => points (k r))
-
-theorem evalAt_congr (c : AdaptiveComp σ α) : ∀ (H H' : σ.Domain → σ.Range),
-    (∀ x ∈ points c, H x = H' x) → evalAt H c = evalAt H' c := by
-  induction c with
-  | ret a => intro _ _ _; rfl
-  | call d k ih =>
-    intro H H' h
-    have hd : H d = H' d := h d (by simp [points])
-    change evalAt H (k (H d)) = evalAt H' (k (H' d))
-    rw [hd]
-    exact ih _ H H' fun x hx => h x
-      (Finset.mem_insert.mpr (Or.inr (Finset.mem_biUnion.mpr ⟨H' d, Finset.mem_univ _, hx⟩)))
-
-/-- The oracle a log defines (default off the log). -/
-noncomputable def tableFn (T : QueryLog σ) : σ.Domain → σ.Range := fun x => (T.lookup x).getD default
-
-theorem run_full (c : AdaptiveComp σ α) : ∀ T : QueryLog σ, (∀ x ∈ points c, (T.lookup x).isSome) →
-    (c.run T).map Prod.fst = PMF.pure (evalAt (tableFn T) c) := by
-  induction c with
-  | ret a => intro T _; rw [AdaptiveComp.run_ret, PMF.pure_map]; rfl
-  | call d k ih =>
-    intro T h
-    obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (h d (by simp [points]))
-    simp only [AdaptiveComp.run, hv]
-    have : tableFn T d = v := by simp [tableFn, hv]
-    change _ = PMF.pure (evalAt (tableFn T) (k (tableFn T d)))
-    rw [this]
-    exact ih v T fun x hx => h x
-      (Finset.mem_insert.mpr (Or.inr (Finset.mem_biUnion.mpr ⟨v, Finset.mem_univ _, hx⟩)))
-
-theorem points_bind (c : AdaptiveComp σ α) (f : α → AdaptiveComp σ β) (H : σ.Domain → σ.Range) :
-    points (f (evalAt H c)) ⊆ points (c.bind f) := by
-  induction c with
-  | ret a => exact subset_rfl
-  | call d k ih =>
-    intro x hx
-    have := ih (H d) hx
-    simp only [AdaptiveComp.bind, points, Finset.mem_insert, Finset.mem_biUnion, Finset.mem_univ,
-      true_and]
-    exact Or.inr ⟨H d, this⟩
-
-theorem lookup_append_log (T L : QueryLog σ) (x : σ.Domain) :
-    QueryLog.lookup (T ++ L) x = (T.lookup x).or (L.lookup x) := by
-  induction T with
-  | nil => rfl
-  | cons e T ih =>
-    by_cases h : e.1 = x
-    · simp [QueryLog.lookup, h]
-    · simp only [QueryLog.lookup, List.cons_append, List.find?_cons, h, decide_false] at ih ⊢
-      exact ih
-
-theorem presample_eq_map : ∀ (ds : List σ.Domain) (L : QueryLog σ),
-    presample ds L = (presample ds []).map (· ++ L) := by
-  intro ds
-  induction ds with
-  | nil => intro L; simp only [presample, PMF.pure_map, List.nil_append]
-  | cons d ds ih =>
-    intro L
-    simp only [presample, PMF.map_bind]
-    congr 1; funext h
-    rw [ih, ih (QueryLog.append [] d h), PMF.map_comp]
-    congr 1; funext T; simp [QueryLog.append]
-
-/-- A function of logs that depends only on their lookups. -/
-def LookupInv (F : QueryLog σ → β) : Prop := ∀ L₁ L₂ : QueryLog σ, L₁.lookup = L₂.lookup → F L₁ = F L₂
-
-theorem presample_bind_congr (ds : List σ.Domain) {L₁ L₂ : QueryLog σ} (h : L₁.lookup = L₂.lookup)
-    {F : QueryLog σ → PMF β} (hF : LookupInv F) :
-    (presample ds L₁).bind F = (presample ds L₂).bind F := by
-  rw [presample_eq_map ds L₁, presample_eq_map ds L₂, PMF.bind_map, PMF.bind_map]
-  congr 1; funext T
-  exact hF _ _ (by funext x; simp only [lookup_append_log, h])
-
-theorem presample_perm {ds₁ ds₂ : List σ.Domain} (hp : ds₁.Perm ds₂) :
-    ∀ (L : QueryLog σ) {F : QueryLog σ → PMF β}, LookupInv F →
-      (presample ds₁ L).bind F = (presample ds₂ L).bind F := by
-  induction hp with
-  | nil => intro _ _ _; rfl
-  | cons x _ ih =>
-    intro L F hF
-    simp only [presample, PMF.bind_bind]
-    congr 1; funext h
-    exact ih _ hF
-  | swap x y l =>
-    intro L F hF
-    by_cases e : x = y
-    · subst e; rfl
-    simp only [presample, PMF.bind_bind]
-    rw [PMF.bind_comm]
-    congr 1; funext h; congr 1; funext h'
-    apply presample_bind_congr _ _ hF
-    funext z
-    simp only [Oracle.lookup_append]
-    by_cases h1 : y = z <;> by_cases h2 : x = z <;> simp_all
-  | trans _ _ ih₁ ih₂ => intro L F hF; exact (ih₁ L hF).trans (ih₂ L hF)
-
-/-- Rename the inputs of a log. -/
-def rename (τ : σ.Domain → σ.Domain) (L : QueryLog σ) : QueryLog σ := L.map fun e => (τ e.1, e.2)
-
-theorem lookup_rename (τ : Equiv.Perm σ.Domain) (L : QueryLog σ) (x : σ.Domain) :
-    (rename τ L).lookup x = L.lookup (τ.symm x) := by
-  induction L with
-  | nil => rfl
-  | cons e L ih =>
-    by_cases h : e.1 = τ.symm x
-    · have h' : τ e.1 = x := by rw [h]; simp
-      simp [rename, QueryLog.lookup, h]
-    · have h' : ¬ τ e.1 = x := fun e' => h (by rw [← e']; simp)
-      simp only [rename, QueryLog.lookup, List.map_cons, List.find?_cons, h, h', decide_false] at ih ⊢
-      exact ih
-
-theorem presample_map_rename (τ : σ.Domain → σ.Domain) : ∀ (ds : List σ.Domain) (L : QueryLog σ),
-    (presample ds L).map (rename τ) = presample (ds.map τ) (rename τ L) := by
-  intro ds
-  induction ds with
-  | nil => intro L; simp only [presample, PMF.pure_map, List.map_nil]
-  | cons d ds ih =>
-    intro L
-    simp only [presample, PMF.map_bind, List.map_cons]
-    congr 1; funext h
-    rw [ih]; rfl
-
-theorem presample_rename_inv (τ : Equiv.Perm σ.Domain) (ds : List σ.Domain) (hnd : ds.Nodup)
-    (hτ : ∀ x, τ x ∈ ds ↔ x ∈ ds) {F : QueryLog σ → PMF β} (hF : LookupInv F) :
-    (presample ds []).bind (fun T => F (rename τ T)) = (presample ds []).bind F := by
-  have h1 : (presample ds []).bind (fun T => F (rename τ T)) =
-      ((presample ds []).map (rename τ)).bind F := by rw [PMF.bind_map]; rfl
-  rw [h1, presample_map_rename]
-  refine presample_perm ?_ _ hF
-  rw [List.perm_ext_iff_of_nodup (hnd.map τ.injective) hnd]
-  intro a
-  rw [List.mem_map]
-  constructor
-  · rintro ⟨b, hb, rfl⟩; exact (hτ b).mpr hb
-  · intro ha; exact ⟨τ.symm a, (hτ _).mp (by simpa using ha), by simp⟩
-
-theorem presample_append_list : ∀ (ds₁ ds₂ : List σ.Domain) (L : QueryLog σ),
-    presample (ds₁ ++ ds₂) L = (presample ds₁ L).bind (presample ds₂) := by
-  intro ds₁
-  induction ds₁ with
-  | nil => intro ds₂ L; simp [presample]
-  | cons d ds ih =>
-    intro ds₂ L
-    simp only [List.cons_append, presample, PMF.bind_bind, ih]
-
-theorem simulateQFrom_lookupInv (c : AdaptiveComp σ α) :
-    LookupInv fun L => AdaptiveComp.simulateQFrom c L :=
-  fun L₁ L₂ h => run_congr c L₁ L₂ h
-
-end Eager
-
-/-! ## Erasing log entries and splitting a pre-sampled table -/
-
-section Erase
-
-variable {β : Type}
-
-theorem lookup_cons_ne (e : σ.Domain × σ.Range) (L : QueryLog σ) {x : σ.Domain} (h : e.1 ≠ x) :
-    QueryLog.lookup (e :: L) x = L.lookup x := by
-  simp [QueryLog.lookup, h]
-
-theorem lookup_cons_self (e : σ.Domain × σ.Range) (L : QueryLog σ) :
-    QueryLog.lookup (e :: L) e.1 = some e.2 := by
-  simp [QueryLog.lookup]
-
-open Classical in
-/-- Drop the entries of a log at the points of `U`. -/
-noncomputable def eraseL (U : Set σ.Domain) (L : QueryLog σ) : QueryLog σ :=
-  L.filter fun e => !decide (e.1 ∈ U)
-
-open Classical in
-theorem lookup_eraseL (U : Set σ.Domain) (L : QueryLog σ) (x : σ.Domain) :
-    (eraseL U L).lookup x = if x ∈ U then none else L.lookup x := by
-  classical
-  induction L with
-  | nil => simp [eraseL, QueryLog.lookup]
-  | cons e L ih =>
-    by_cases he : e.1 ∈ U
-    · have h1 : eraseL U (e :: L) = eraseL U L := by simp [eraseL, he]
-      rw [h1, ih]
-      by_cases hx : x ∈ U
-      · simp [hx]
-      · have : e.1 ≠ x := fun h => hx (h ▸ he)
-        simp [hx, lookup_cons_ne e L this]
-    · have h1 : eraseL U (e :: L) = e :: eraseL U L := by simp [eraseL, he]
-      rw [h1]
-      by_cases hex : e.1 = x
-      · subst hex
-        simp only [lookup_cons_self, he, ite_false]
-      · rw [lookup_cons_ne e _ hex, lookup_cons_ne e _ hex, ih]
-
-theorem eraseL_congr (U : Set σ.Domain) {L₁ L₂ : QueryLog σ} (h : L₁.lookup = L₂.lookup) :
-    (eraseL U L₁).lookup = (eraseL U L₂).lookup := by
-  funext x; rw [lookup_eraseL, lookup_eraseL, h]
-
-theorem presample_bind_const (ds : List σ.Domain) (L : QueryLog σ) (K : QueryLog σ → PMF β)
-    (h : ∀ T ∈ (presample ds L).support, K T = K L) : (presample ds L).bind K = K L := by
-  rw [Privacy.bind_congr_support (f := K) (g := fun _ => K L) _ h, PMF.bind_const]
-
-theorem presample_simulateQFrom (c : AdaptiveComp σ α) (ds : List σ.Domain) (L : QueryLog σ)
-    (hnd : ds.Nodup) (hL : ∀ d ∈ ds, L.lookup d = none) :
-    (presample ds L).bind (fun T => AdaptiveComp.simulateQFrom c T) = AdaptiveComp.simulateQFrom c L :=
-  (presample_run c ds L hnd hL).symm
-
-open Classical in
-/-- Split a pre-sampled table into its part outside `E` and its part inside `E`. -/
-theorem presample_split (D : List σ.Domain) (E : Set σ.Domain) {K : QueryLog σ → PMF β}
-    (hK : LookupInv K) :
-    (presample D []).bind K = (presample (D.filter fun x => !decide (x ∈ E)) []).bind fun T₁ =>
-      (presample (D.filter fun x => decide (x ∈ E)) T₁).bind K := by
-  have hp : ((D.filter fun x => !decide (x ∈ E)) ++ D.filter fun x => decide (x ∈ E)).Perm D :=
-    List.perm_append_comm.trans (List.filter_append_perm (fun x => decide (x ∈ E)) D)
-  rw [← presample_perm hp [] hK, presample_append_list, PMF.bind_bind]
-
-open Classical in
-theorem split_out (D : List σ.Domain) (E : Set σ.Domain) {T₁ : QueryLog σ}
-    (hT₁ : T₁ ∈ (presample (D.filter fun x => !decide (x ∈ E)) []).support) :
-    ∀ x ∈ E, T₁.lookup x = none := by
-  intro x hx
-  refine (presample_lookup_not_mem _ [] T₁ hT₁ x fun hm => ?_).trans rfl
-  have := (List.mem_filter.mp hm).2
-  simp [hx] at this
-
-open Classical in
-theorem split_agree (D : List σ.Domain) (E : Set σ.Domain) {T₁ T : QueryLog σ}
-    (hT : T ∈ (presample (D.filter fun x => decide (x ∈ E)) T₁).support) :
-    ∀ x ∉ E, T.lookup x = T₁.lookup x := by
-  intro x hx
-  refine presample_lookup_not_mem _ T₁ T hT x fun hm => ?_
-  have := (List.mem_filter.mp hm).2
-  simp [hx] at this
-
-open Classical in
-theorem presample_split_eq (D : List σ.Domain) (E : Set σ.Domain) {K K' : QueryLog σ → PMF β}
-    (hK : LookupInv K)
-    (h : ∀ T₁ ∈ (presample (D.filter fun x => !decide (x ∈ E)) []).support,
-      (presample (D.filter fun x => decide (x ∈ E)) T₁).bind K = K' T₁) :
-    (presample D []).bind K = (presample (D.filter fun x => !decide (x ∈ E)) []).bind K' := by
-  rw [presample_split D E hK]; exact Privacy.bind_congr_support _ h
-
-theorem hit_congr (S : Set σ.Domain) (c : AdaptiveComp σ α) {L₁ L₂ : QueryLog σ}
-    (h : L₁.lookup = L₂.lookup) : Oracle.hit S c L₁ = Oracle.hit S c L₂ := by
-  rw [Oracle.hit_eq_track, Oracle.hit_eq_track, run_congr _ L₁ L₂ h]
-
-end Erase
-
-/-! ## Finiteness -/
-
-theorem finite_vector (β : Type) [Finite β] (n : Nat) : Finite (Vector β n) := by
-  have := Fintype.ofFinite β
-  refine Finite.of_injective (β := List.Vector β n) (fun v => ⟨v.toList, by simp⟩) ?_
-  intro u v h
-  have h' : u.toList = v.toList := congrArg Subtype.val h
-  exact Vector.toList_inj.mp h'
-
-theorem finite_batch (n : Nat) : Finite (Batch n) := by
-  refine Finite.of_injective (β := Fin n → Bool) (fun qs => fun i => decide (i ∈ qs.val)) ?_
-  intro u v h
-  apply Subtype.ext
-  have hm : ∀ i, i ∈ u.val ↔ i ∈ v.val := fun i => by simpa using congrFun h i
-  have hp : u.val.Perm v.val :=
-    (List.perm_ext_iff_of_nodup (u.2.imp ne_of_lt) (v.2.imp ne_of_lt)).mpr hm
-  exact List.Perm.eq_of_pairwise (le := (· < ·))
-    (fun a b _ _ h1 h2 => absurd (h1.trans h2) (lt_irrefl _)) u.2 v.2 hp
 
 /-! ## Hash agreement for the tree -/
 
@@ -957,36 +338,6 @@ end Based
 
 /-! ## The counterexample -/
 
-/-- Query a list of points, in order. -/
-def queryList : List σ.Domain → AdaptiveComp σ (List σ.Range)
-  | [] => AdaptiveComp.ret []
-  | d :: ds => AdaptiveComp.call d fun h => (queryList ds).bind fun hs => AdaptiveComp.ret (h :: hs)
-
-theorem evalAt_queryList (H : σ.Domain → σ.Range) :
-    ∀ ds : List σ.Domain, evalAt H (queryList ds) = ds.map H
-  | [] => rfl
-  | d :: ds => by
-    change evalAt H ((queryList ds).bind fun hs => AdaptiveComp.ret (H d :: hs)) = _
-    rw [show ((queryList ds).bind fun hs => AdaptiveComp.ret (H d :: hs)) =
-      (queryList ds >>= fun hs => AdaptiveComp.ret (H d :: hs)) from rfl, evalAt_bind,
-      evalAt_queryList H ds]
-    rfl
-
-theorem evalAt_bind' {β γ : Type} (H : σ.Domain → σ.Range) (c : AdaptiveComp σ β)
-    (f : β → AdaptiveComp σ γ) : evalAt H (c.bind f) = evalAt H (f (evalAt H c)) :=
-  evalAt_bind H c f
-
-theorem simulateQ_call_call (P : σ.Domain) (f : σ.Range → σ.Range → Bool) :
-    AdaptiveComp.simulateQ (AdaptiveComp.call P fun h => AdaptiveComp.call P fun h' =>
-      AdaptiveComp.ret (f h h')) = (uniformAnswer σ.Range).map fun h => f h h := by
-  unfold AdaptiveComp.simulateQ
-  rw [AdaptiveComp.run, QueryLog.lookup_empty]
-  simp only [PMF.map_bind]
-  rw [PMF.map]
-  congr 1; funext h
-  rw [AdaptiveComp.run, Oracle.lookup_append, ite_eq_left rfl]
-  simp [AdaptiveComp.run_ret, PMF.pure_map]
-
 namespace Counter
 
 /-- Bits as bytes, one byte per bit. -/
@@ -1044,7 +395,7 @@ noncomputable def vmEx : VerifierModel IEx (byteOracle 8) where
           claim.proof.1.length == (indices IEx claim.qs).length &&
           verify (rEx.at H₀) cm 1 (indices IEx claim.qs) hs claim.proof.2))
   faithful H cm claim := by
-    rw [evalAt_bind', evalAt_queryList]
+    rw [LazyOracle.evalAt_bind', evalAt_queryList]
     change _ = checkBased (keyAt H) cm _ _ _
     simp only [checkBased, verifyBased, queriedLeaves, evalAt]
     rw [at_eq H₀ H]
@@ -1220,51 +571,6 @@ theorem equivocation_rom_false :
     Counter.fixedEx Counter.H₀ Counter.vmEx (fun _ => rfl) Counter.pmEx (fun _ => rfl) (fun _ _ => rfl)
     ⟨by norm_num, by norm_num [Counter.rEx]⟩ Counter.huniformEx 1)
 
-
-/-! ## Eager evaluation of an honest program followed by an observer -/
-
-/-- Lazy sampling = eager sampling of a table covering the honest program: the
-honest program followed by an observer is the observer run, from a pre-sampled
-table `T` on `D`, on the view `evalAt (tableFn T) hp`. -/
-theorem eager {β γ : Type} (hp : AdaptiveComp σ β) (obs : β → AdaptiveComp σ γ) (D : List σ.Domain)
-    (hnd : D.Nodup) (hD : ∀ x ∈ points hp, x ∈ D) :
-    AdaptiveComp.simulateQ (hp.bind obs) =
-      (presample D []).bind fun T => AdaptiveComp.simulateQFrom (obs (evalAt (tableFn T) hp)) T := by
-  classical
-  set X := hp.bind obs
-  set Dx := (points X).toList.filter fun x => x ∉ D
-  have hDx : Dx.Nodup := (Finset.nodup_toList _).filter _
-  have hdisj : ∀ x ∈ Dx, x ∉ D := fun x hx => by simpa using (List.mem_filter.mp hx).2
-  have hfull : (D ++ Dx).Nodup :=
-    List.nodup_append.mpr ⟨hnd, hDx, fun a ha b hb e => hdisj b hb (e ▸ ha)⟩
-  have hXD : ∀ x ∈ points X, x ∈ D ++ Dx := by
-    intro x hx
-    by_cases h : x ∈ D
-    · exact List.mem_append_left _ h
-    · exact List.mem_append_right _ (List.mem_filter.mpr ⟨Finset.mem_toList.mpr hx, by simpa using h⟩)
-  unfold AdaptiveComp.simulateQ AdaptiveComp.simulateQFrom
-  rw [show (QueryLog.empty : QueryLog σ) = [] from rfl, presample_run X (D ++ Dx) [] hfull (fun _ _ => rfl), presample_append_list, PMF.bind_bind]
-  refine Privacy.bind_congr_support _ fun T hT => ?_
-  have hTD : ∀ x ∉ D, T.lookup x = none := fun x hx =>
-    (presample_lookup_not_mem D [] T hT x hx).trans rfl
-  rw [presample_run (obs (evalAt (tableFn T) hp)) Dx T hDx (fun d hd => hTD d (hdisj d hd))]
-  refine Privacy.bind_congr_support _ fun T₂ hT₂ => ?_
-  have hsome : ∀ x ∈ D ++ Dx, (T₂.lookup x).isSome := by
-    intro x hx
-    rcases List.mem_append.mp hx with h | h
-    · by_cases hx' : x ∈ Dx
-      · obtain ⟨v, hv⟩ := presample_lookup_mem Dx T T₂ hT₂ x hx'; simp [hv]
-      · rw [presample_lookup_not_mem Dx T T₂ hT₂ x hx']
-        obtain ⟨v, hv⟩ := presample_lookup_mem D [] T hT x h; simp [hv]
-    · obtain ⟨v, hv⟩ := presample_lookup_mem Dx T T₂ hT₂ x h; simp [hv]
-  have hagree : evalAt (tableFn T) hp = evalAt (tableFn T₂) hp := by
-    refine evalAt_congr hp _ _ fun x hx => ?_
-    have hx' : x ∉ Dx := fun h => hdisj x h (hD x hx)
-    simp [tableFn, presample_lookup_not_mem Dx T T₂ hT₂ x hx']
-  rw [run_full X T₂ fun x hx => hsome x (hXD x hx), hagree,
-    run_full _ T₂ fun x hx => hsome x (hXD x (points_bind hp obs _ hx))]
-  rw [show X = hp.bind obs from rfl, evalAt_bind']
-
 /-! ## A swap of two disjoint families of points -/
 
 section Swap
@@ -1337,15 +643,14 @@ end ArkMc.Equiv
 
 namespace ArkMc
 
-open AdaptiveComp VCContract VectorCommitment VectorCommitment.Probability
+open AdaptiveComp VCContract VectorCommitment VectorCommitment.Probability LazyOracle
 open scoped ENNReal
-
 
 end ArkMc
 
 namespace ArkMc.Equiv
 
-open AdaptiveComp VCContract VectorCommitment VectorCommitment.Probability
+open AdaptiveComp VCContract VectorCommitment VectorCommitment.Probability LazyOracle
 open scoped ENNReal
 
 /-! ## The programmable equivocator for the based construction -/
@@ -1810,10 +1115,10 @@ theorem hit_rho (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
     (hfit : n < 256 ^ 8 ∧ rc.arities.length < 256 ^ 2)
     (msg : Message BI) (qs : Batch n) (obs : View (BasedScheme (BK (m := m) rc n sb fixed H₀)) →
       AdaptiveComp (byteOracle κ) Bool) (c : Coins) :
-    ((presample (eqDset pm).toList []).bind fun T => Oracle.hit (hidPts msg c qs)
+    ((presample (eqDset pm).toList []).bind fun T => LazyOracle.hit (hidPts msg c qs)
         (obs (evalAt (tableFn T) (pm.honest msg c qs)))
         (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) T)) =
-      (presample (eqDset pm).toList []).bind fun T => Oracle.hit (hidPts msg c qs)
+      (presample (eqDset pm).toList []).bind fun T => LazyOracle.hit (hidPts msg c qs)
         (obs (evalAt (tableFn T) (pm.honest msg (hideC qs c) qs)))
         (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) T) := by
   have hopen : ∀ i, i < n → i ∈ qs.val.map Fin.val →
@@ -1825,14 +1130,14 @@ theorem hit_rho (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
   let ρ := leafSwap (rc := rc) (sb := sb) hfit.1 (fun i => c.toList.getD i fixed)
     (fun i => (hideC (fixed := fixed) qs c).toList.getD i fixed) (fun i => msg.toList.getD i zeroSym)
     (fun i => msg.toList.getD i zeroSym)
-  let K : QueryLog (byteOracle κ) → PMF Bool := fun L => Oracle.hit (hidPts msg c qs)
+  let K : QueryLog (byteOracle κ) → PMF Bool := fun L => LazyOracle.hit (hidPts msg c qs)
     (obs (evalAt (tableFn L) (pm.honest msg c qs))) (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) L)
   have hK : LookupInv K := by
     intro L₁ L₂ h
     have : tableFn L₁ = tableFn L₂ := funext fun x => by simp only [tableFn, h]
     simp only [K, this]
     exact hit_congr _ _ (eraseL_congr _ h)
-  have hstep : ∀ T : QueryLog (byteOracle κ), Oracle.hit (hidPts msg c qs)
+  have hstep : ∀ T : QueryLog (byteOracle κ), LazyOracle.hit (hidPts msg c qs)
       (obs (evalAt (tableFn T) (pm.honest msg (hideC qs c) qs)))
       (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) T) = K (rename ρ T) := by
     intro T
@@ -1852,7 +1157,7 @@ theorem hit_rho (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
         exact congrArg (tableFn T) (leafSwap_int hfit.1 _ _ _ _ hfit.2 t ht bs)
       · intro j hj
         exact (hideC_getElem qs c j.val j.isLt (List.mem_map_of_mem hj)).symm
-    show _ = Oracle.hit (hidPts msg c qs) (obs (evalAt (tableFn (rename ρ T)) (pm.honest msg c qs)))
+    show _ = LazyOracle.hit (hidPts msg c qs) (obs (evalAt (tableFn (rename ρ T)) (pm.honest msg c qs)))
       (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) (rename ρ T))
     rw [hv]
     exact hit_congr _ _ (eraseL_leafSwap hfit.1 _ _ _ _ qs hopen T).symm
@@ -1925,7 +1230,7 @@ theorem progEquivocation_tight (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H s
       exact simulateQFrom_lookupInv _ _ _ h
     · intro T₁ hT₁
       have hout := split_out (σ := byteOracle κ) D (E c) hT₁
-      rw [Privacy.bind_congr_support (g := fun T => AdaptiveComp.simulateQFrom (obs (v c T₁)) T) _
+      rw [LazyOracle.bind_congr_support (g := fun T => AdaptiveComp.simulateQFrom (obs (v c T₁)) T) _
         fun T hT => by
           show AdaptiveComp.simulateQFrom (obs (v c T)) T = _
           rw [hview c T T₁ (split_agree (σ := byteOracle κ) D (E c) hT)]]
@@ -1961,36 +1266,36 @@ theorem progEquivocation_tight (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H s
       exact simulateQFrom_lookupInv _ _ _ (hEr c T T₁ hag)
   -- the bad event
   have hhit : ∀ c, ((presample (D1 c) []).bind fun T =>
-        Oracle.hit (hidPts msg c qs) (obs (v c T)) (eraseL U T)) =
+        LazyOracle.hit (hidPts msg c qs) (obs (v c T)) (eraseL U T)) =
       (presample D []).bind fun T =>
-        Oracle.hit (hidPts msg c qs) (obs (evalAt (tableFn T) (pm.honest msg (hideC qs c) qs)))
+        LazyOracle.hit (hidPts msg c qs) (obs (evalAt (tableFn T) (pm.honest msg (hideC qs c) qs)))
           (eraseL U T) := by
     intro c
     refine Eq.trans ?_ (hit_rho pm hck hcoins hfit msg qs obs c)
     refine (presample_split_eq (σ := byteOracle κ)
-      (K := fun T => Oracle.hit (hidPts msg c qs) (obs (v c T)) (eraseL U T))
-      (K' := fun T => Oracle.hit (hidPts msg c qs) (obs (v c T)) (eraseL U T)) D (E c) ?_ ?_).symm
+      (K := fun T => LazyOracle.hit (hidPts msg c qs) (obs (v c T)) (eraseL U T))
+      (K' := fun T => LazyOracle.hit (hidPts msg c qs) (obs (v c T)) (eraseL U T)) D (E c) ?_ ?_).symm
     · intro L₁ L₂ h
-      show Oracle.hit _ (obs (v c L₁)) (eraseL U L₁) = Oracle.hit _ (obs (v c L₂)) (eraseL U L₂)
+      show LazyOracle.hit _ (obs (v c L₁)) (eraseL U L₁) = LazyOracle.hit _ (obs (v c L₂)) (eraseL U L₂)
       rw [hvinv c L₁ L₂ h]
       exact hit_congr _ _ (eraseL_congr _ h)
     · intro T₁ _
       refine presample_bind_const _ _ _ fun T hT => ?_
       have hag := split_agree (σ := byteOracle κ) D (E c) hT
-      show Oracle.hit _ (obs (v c T)) (eraseL U T) = Oracle.hit _ (obs (v c T₁)) (eraseL U T₁)
+      show LazyOracle.hit _ (obs (v c T)) (eraseL U T) = LazyOracle.hit _ (obs (v c T₁)) (eraseL U T₁)
       rw [hview c T T₁ hag]
       exact hit_congr _ _ (hEr c T T₁ hag)
   have hA : Fintype.card (List.Vector Bool s) = 2 ^ s := by simp [card_vector]
-  have hε : (ν.bind fun w => Oracle.hit (hidPts msg w.1 qs) (obs (v w.1 w.2)) (eraseL U w.2)) true ≤
+  have hε : (ν.bind fun w => LazyOracle.hit (hidPts msg w.1 qs) (obs (v w.1 w.2)) (eraseL U w.2)) true ≤
       (n * q : ℝ≥0∞) / 2 ^ s := by
     rw [hν]
     rw [show (fun c => (presample (D1 c) []).bind fun T =>
-        Oracle.hit (hidPts msg (c, T).1 qs) (obs (v (c, T).1 (c, T).2)) (eraseL U (c, T).2)) =
+        LazyOracle.hit (hidPts msg (c, T).1 qs) (obs (v (c, T).1 (c, T).2)) (eraseL U (c, T).2)) =
       fun c => (presample D []).bind fun T =>
-        Oracle.hit (hidPts msg c qs) (obs (evalAt (tableFn T) (pm.honest msg (hideC qs c) qs)))
+        LazyOracle.hit (hidPts msg c qs) (obs (evalAt (tableFn T) (pm.honest msg (hideC qs c) qs)))
           (eraseL U T) from funext hhit]
     rw [PMF.bind_comm]
-    refine Oracle.bind_apply_le _ fun T => ?_
+    refine LazyOracle.bind_apply_le _ fun T => ?_
     have henc : ∀ j : Unop qs, Function.Injective fun b : List.Vector Bool s =>
         leafPt rc n sb j.1.val b ((show Vector (Vector UInt8 m) n from msg).get j.1) := by
       intro j b b' h
@@ -2006,7 +1311,7 @@ theorem progEquivocation_tight (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H s
       · refine Vector.getElem_set_ne _ _ fun e => j.2 ?_
         rw [e]; exact hk
       · rfl
-    refine (Oracle.hit_guess_salted (σ := byteOracle κ) (A := List.Vector Bool s) (ι := Unop qs)
+    refine (LazyOracle.hit_guess_salted (σ := byteOracle κ) (A := List.Vector Bool s) (ι := Unop qs)
       pm.honestCoins huniform (hideC (m := m) (rc := rc) (sb := sb) (fixed := fixed) (H₀ := H₀) qs) Subtype.val
       (fun j b => leafPt rc n sb j.1.val b ((show Vector (Vector UInt8 m) n from msg).get j.1))
       henc hvw (fun c' => obs (evalAt (tableFn T) (pm.honest msg c' qs))) (fun _ => eraseL U T)
@@ -2030,9 +1335,9 @@ theorem progEquivocation_tight (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H s
     · rfl
   rw [hreal]
   erw [hideal]
-  exact Oracle.untilBad_bind (σ := byteOracle κ) ν (fun w => hidPts msg w.1 qs)
+  exact LazyOracle.untilBad_bind (σ := byteOracle κ) ν (fun w => hidPts msg w.1 qs)
     (fun w => obs (v w.1 w.2)) (fun w => obs (v w.1 w.2)) (fun w => eraseL (E w.1) w.2)
-    (fun w => eraseL U w.2) (fun w => Oracle.SameUntil.refl _ _) (fun w x hx => hL w x hx) true hε
+    (fun w => eraseL U w.2) (fun w => LazyOracle.SameUntil.refl _ _) (fun w x hx => hL w x hx) true hε
 
 end Equivocator
 
@@ -2040,7 +1345,7 @@ end ArkMc.Equiv
 
 namespace ArkMc
 
-open VCContract VectorCommitment
+open VCContract VectorCommitment LazyOracle
 open scoped ENNReal
 
 variable {κ : Nat}

@@ -1,4 +1,5 @@
 import VectorCommitment.Instances.ArkMc.RomVerify
+import VectorCommitment.Properties.Probability.LazyOracle
 
 /-! # Binding in the random-oracle model
 
@@ -16,7 +17,7 @@ docstring).
 -/
 namespace ArkMc
 
-open VCContract VectorCommitment VectorCommitment.Probability
+open VCContract VectorCommitment VectorCommitment.Probability LazyOracle
 open scoped ENNReal
 
 variable {α β : Type} {κ : Nat}
@@ -222,16 +223,6 @@ theorem RomConfig.bytes_inj (r : RomConfig κ) (a : Nat) (s : Sep) {cs ds : List
   rw [hl] at h
   exact r.flatten_inj hl (List.append_inj h (by rw [r.flatten_length, r.flatten_length, hl])).1
 
-theorem QueryLog.mem_of_lookup {σ : OracleSpec} {L : QueryLog σ} {x : σ.Domain} {y : σ.Range}
-    (h : L.lookup x = some y) : (x, y) ∈ L := by
-  simp only [QueryLog.lookup, Option.map_eq_some_iff] at h
-  obtain ⟨e, he, rfl⟩ := h
-  have hm := List.mem_of_find?_eq_some he
-  have hx := List.find?_some he
-  simp only [decide_eq_true_eq] at hx
-  rw [← hx]
-  exact hm
-
 theorem hasCollision_of_pcollides (r : RomConfig κ) (L : QueryLog (byteOracle κ)) (a : Nat)
     (h : PCollides fun s cs => L.lookup (r.bytes a s cs)) : QueryLog.hasCollision L := by
   obtain ⟨s, cs, cs', d, hne, hl, h₁, h₂⟩ := h
@@ -296,49 +287,6 @@ theorem log_colliding_paths (r : RomConfig κ) (n : Nat) (L : QueryLog (byteOrac
 
 /-! ## The binding bound -/
 
-theorem toOuterMeasure_true_le {σ : OracleSpec} (c : AdaptiveComp σ Bool) (S : Set (Bool × QueryLog σ))
-    (hS : ∀ p ∈ (c.run QueryLog.empty).support, p.1 = true → p ∈ S) :
-    AdaptiveComp.simulateQ c true ≤ (c.run QueryLog.empty).toOuterMeasure S := by
-  rw [AdaptiveComp.simulateQ, ← PMF.toOuterMeasure_apply_singleton, PMF.toOuterMeasure_map_apply]
-  apply PMF.toOuterMeasure_mono
-  rintro p ⟨hp1, hp2⟩
-  exact hS p hp2 hp1
-
-/-- **The binding game from collisions.** If every finished run of the binding
-game that outputs `true` ends with a log that has a collision, the verifier is
-position binding with error `q(q-1)/2^(κ+1)`. -/
-theorem positionBinding_of_run_collision {V : Type} [VectorCommitment V] {I : Instance V}
-    (vm : VerifierModel I (byteOracle κ)) (q : Nat)
-    (h : ∀ attack, ∀ p ∈ ((bindingGame vm attack).run QueryLog.empty).support, p.1 = true →
-      QueryLog.hasCollision p.2) :
-    PositionBinding vm q ((q : ℝ≥0∞) * (q - 1) / 2 ^ (κ + 1)) :=
-  fun attack hbud => le_trans (toOuterMeasure_true_le _ {p | QueryLog.hasCollision p.2} (h attack))
-    (coupling_trace_le_collisionBound _ q hbud)
-
-/-- The same, for a verifier whose accepted breaks, answered from a log, give a
-collision of that log: an instance proves only "a conflict gives a
-collision". -/
-theorem positionBinding_of_log_collision {V : Type} [VectorCommitment V] {I : Instance V}
-    (vm : VerifierModel I (byteOracle κ)) (q : Nat)
-    (h : ∀ (L : QueryLog (byteOracle κ)) (b : Break I),
-      AdaptiveComp.evalLog L (vm.verify b.cm b.first) = some true →
-      AdaptiveComp.evalLog L (vm.verify b.cm b.second) = some true →
-      b.first.disagrees b.second → QueryLog.hasCollision L) :
-    PositionBinding vm q ((q : ℝ≥0∞) * (q - 1) / 2 ^ (κ + 1)) := by
-  classical
-  refine positionBinding_of_run_collision vm q fun attack ⟨v, L⟩ hp hv => ?_
-  simp only at hv
-  subst hv
-  have hg := (AdaptiveComp.evalLog_of_run _ _ _ hp).1
-  simp only [bindingGame, AdaptiveComp.evalLog_bind] at hg
-  change (AdaptiveComp.evalLog L attack).bind (fun b =>
-    (AdaptiveComp.evalLog L (vm.verify b.cm b.first)).bind fun f =>
-    (AdaptiveComp.evalLog L (vm.verify b.cm b.second)).bind fun s =>
-    some (f && s && decide (b.first.disagrees b.second))) = some true at hg
-  simp only [Option.bind_eq_some_iff, Option.some.injEq, Bool.and_eq_true, decide_eq_true_eq] at hg
-  obtain ⟨b, _, f, hf, s, hs, ⟨rfl, rfl⟩, hd⟩ := hg
-  exact h L b hf hs hd
-
 /-- **Binding** (book, Lemma "MT is binding", random-oracle bound), direct
 construction, for the canonical verifier: every attack whose binding
 experiment (the attack and both verifications, sharing one lazy oracle) makes
@@ -362,41 +310,7 @@ theorem binding_rom_canonical (r : RomConfig κ) (n : Nat) (H₀ : List UInt8 �
   obtain ⟨i, x, y, hx, hy, hxy⟩ := hd
   exact log_colliding_paths r n L b.cm hf hs (mem_zip_val hx) (mem_zip_val hy) hxy
 
-
 /-! ## Binding of an honest commitment -/
-
-namespace AdaptiveComp
-
-variable {σ : OracleSpec} {γ : Type}
-
-theorem evalLog_mono {L L' : QueryLog σ} (hL : ∀ x y, L.lookup x = some y → L'.lookup x = some y) :
-    ∀ (c : AdaptiveComp σ γ) {a : γ}, evalLog L c = some a → evalLog L' c = some a
-  | .ret a, a', h => h
-  | .call x k, a, h => by
-    simp only [evalLog, Option.bind_eq_some_iff] at h ⊢
-    obtain ⟨y, hy, h⟩ := h
-    exact ⟨y, hL x y hy, evalLog_mono hL (k y) h⟩
-
-end AdaptiveComp
-
-/-- Two experiments with a common prefix `P`: if after every reachable prefix
-outcome the first continuation outputs `true` with at most the probability of
-the second, so do the experiments. -/
-theorem simulateQ_bind_le {σ : OracleSpec} {X : Type} (P : AdaptiveComp σ X)
-    (f g : X → AdaptiveComp σ Bool)
-    (h : ∀ p ∈ (P.run QueryLog.empty).support,
-      ((f p.1).run p.2).map Prod.fst true ≤ ((g p.1).run p.2).map Prod.fst true) :
-    AdaptiveComp.simulateQ (P >>= f) true ≤ AdaptiveComp.simulateQ (P >>= g) true := by
-  simp only [AdaptiveComp.simulateQ]
-  change ((P.bind f).run _).map _ true ≤ ((P.bind g).run _).map _ true
-  rw [AdaptiveComp.run_bind, AdaptiveComp.run_bind, PMF.map_bind, PMF.map_bind, PMF.bind_apply,
-    PMF.bind_apply]
-  refine ENNReal.tsum_le_tsum fun p => ?_
-  by_cases hp : p ∈ (P.run QueryLog.empty).support
-  · gcongr
-    exact h p hp
-  · rw [(PMF.apply_eq_zero_iff _ _).mpr hp]
-    simp
 
 theorem mem_zip_map_self {γ δ : Type} {f : γ → δ} : ∀ {l : List γ} {i : γ}, i ∈ l →
     (i, f i) ∈ l.zip (l.map f)

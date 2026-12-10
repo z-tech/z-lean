@@ -1,4 +1,5 @@
 import VectorCommitment.Instances.ArkMc.Security
+import VectorCommitment.Properties.Probability.LazyOracle
 
 /-! # The canonical random-oracle verifier
 
@@ -20,7 +21,7 @@ monad morphism commutes with it (`verifyUpM_hom`). Two instances matter:
 -/
 namespace ArkMc
 
-open VCContract VectorCommitment VectorCommitment.Probability
+open VCContract VectorCommitment VectorCommitment.Probability LazyOracle
 open scoped ENNReal
 
 variable {α β : Type} {κ : Nat}
@@ -221,99 +222,6 @@ theorem romCheckM_hom {m n' : Type → Type} [Monad m] [Monad n'] (F : ∀ {γ :
   · exact hpure _
 
 end Check
-
-/-! ## Answering from a log -/
-
-namespace AdaptiveComp
-
-variable {σ : OracleSpec} {γ δ : Type}
-
-/-- Run a query program answering from the log `L` only; `none` if a query is
-not in `L`. -/
-def evalLog (L : QueryLog σ) : AdaptiveComp σ γ → Option γ
-  | .ret a => some a
-  | .call x k => (L.lookup x).bind fun y => evalLog L (k y)
-
-theorem evalLog_pure (L : QueryLog σ) (a : γ) : evalLog L (pure a : AdaptiveComp σ γ) = pure a := rfl
-
-theorem evalLog_bind (L : QueryLog σ) (c : AdaptiveComp σ γ) (f : γ → AdaptiveComp σ δ) :
-    evalLog L (c >>= f) = evalLog L c >>= fun a => evalLog L (f a) := by
-  induction c with
-  | ret a => rfl
-  | call x k ih =>
-    change ((L.lookup x).bind fun y => evalLog L ((k y).bind f)) = _
-    simp only [evalLog]
-    cases L.lookup x with
-    | none => rfl
-    | some y => exact ih y
-
-theorem evalAt_pure (H : σ.Domain → σ.Range) (a : γ) :
-    evalAt H (pure a : AdaptiveComp σ γ) = (pure a : _root_.Id γ) := rfl
-
-theorem evalAt_bind' (H : σ.Domain → σ.Range) (c : AdaptiveComp σ γ) (f : γ → AdaptiveComp σ δ) :
-    evalAt H (c >>= f) = ((evalAt H c : _root_.Id γ) >>= fun a => evalAt H (f a)) :=
-  VCContract.evalAt_bind H c f
-
-theorem lookup_append_of_lookup {L : QueryLog σ} {d : σ.Domain} {r : σ.Range} {x : σ.Domain}
-    {y : σ.Range} (hd : L.lookup d = none) (h : L.lookup x = some y) :
-    (L.append d r).lookup x = some y := by
-  have hne : d ≠ x := by
-    rintro rfl; rw [hd] at h; cases h
-  simp only [QueryLog.lookup, QueryLog.append, List.find?_cons] at h ⊢
-  simp [hne, h]
-
-theorem lookup_append_self (L : QueryLog σ) (d : σ.Domain) (r : σ.Range) :
-    (L.append d r).lookup d = some r := by
-  simp [QueryLog.lookup, QueryLog.append]
-
-/-- A finished lazy run: the final log extends the starting one, and answers
-every query of the run with the run's answers. -/
-theorem evalLog_of_run (c : AdaptiveComp σ γ) :
-    ∀ (L₀ : QueryLog σ) (p : γ × QueryLog σ), p ∈ (c.run L₀).support →
-      evalLog p.2 c = some p.1 ∧ ∀ x y, L₀.lookup x = some y → p.2.lookup x = some y := by
-  induction c with
-  | ret a =>
-    intro L₀ p hp
-    simp only [_root_.AdaptiveComp.run_ret, PMF.support_pure, Set.mem_singleton_iff] at hp
-    subst hp
-    exact ⟨rfl, fun _ _ h => h⟩
-  | call d k ih =>
-    intro L₀ p hp
-    rw [_root_.AdaptiveComp.run] at hp
-    cases hlk : L₀.lookup d with
-    | some r =>
-      rw [hlk] at hp
-      obtain ⟨h1, h2⟩ := ih r L₀ p hp
-      refine ⟨?_, h2⟩
-      simp only [evalLog, h2 d r hlk, Option.bind_some, h1]
-    | none =>
-      rw [hlk] at hp
-      simp only [PMF.support_bind, Set.mem_iUnion] at hp
-      obtain ⟨r, _, hpr⟩ := hp
-      obtain ⟨h1, h2⟩ := ih r (L₀.append d r) p hpr
-      refine ⟨?_, fun x y hxy => h2 x y (lookup_append_of_lookup hlk hxy)⟩
-      simp only [evalLog, h2 d r (lookup_append_self L₀ d r), Option.bind_some, h1]
-
-/-- An oracle that agrees with the log. -/
-def Agrees (H : σ.Domain → σ.Range) (L : QueryLog σ) : Prop := ∀ x y, L.lookup x = some y → H x = y
-
-/-- The log, extended by the default answer. -/
-def logOracle (L : QueryLog σ) : σ.Domain → σ.Range := fun x => (L.lookup x).getD default
-
-theorem logOracle_agrees (L : QueryLog σ) : Agrees (logOracle L) L := by
-  intro x y h; simp [logOracle, h]
-
-theorem evalAt_of_evalLog {L : QueryLog σ} {H : σ.Domain → σ.Range} (hH : Agrees H L) :
-    ∀ (c : AdaptiveComp σ γ) {a : γ}, evalLog L c = some a → evalAt H c = a
-  | .ret a, a', h => by cases h; rfl
-  | .call x k, a, h => by
-    simp only [evalLog, Option.bind_eq_some_iff] at h
-    obtain ⟨y, hy, h⟩ := h
-    change evalAt H (k (H x)) = a
-    rw [hH x y hy]
-    exact evalAt_of_evalLog hH (k y) h
-
-end AdaptiveComp
 
 /-! ## The canonical verifier -/
 

@@ -1,4 +1,5 @@
 import VectorCommitment.Instances.ArkMc.Security
+import VectorCommitment.Properties.Probability.LazyOracle
 
 /-! # Hiding of the based construction in the random-oracle model
 
@@ -7,387 +8,6 @@ and MT_Proof are hiding", as selective-opening privacy, for the salted (based)
 construction. See the docstring of `privacy_rom'` for the corrections to
 `privacy_rom`.
 -/
-
-namespace ArkMc.Privacy
-
-open AdaptiveComp VCContract
-open scoped ENNReal
-
-/-! ## Uniform distributions -/
-
-section Uniform
-
-variable {ι Y β : Type} [Fintype ι] [DecidableEq ι] [Fintype Y] [Nonempty Y]
-
-theorem bind_congr_support {γ : Type} (p : PMF γ) {f g : γ → PMF β}
-    (h : ∀ x ∈ p.support, f x = g x) : p.bind f = p.bind g := by
-  apply PMF.ext
-  intro b
-  simp only [PMF.bind_apply]
-  refine tsum_congr fun x => ?_
-  by_cases hx : x ∈ p.support
-  · rw [h x hx]
-  · rw [PMF.mem_support_iff, not_not] at hx
-    simp [hx]
-
-/-- Resampling one coordinate of a uniform function leaves it uniform. -/
-theorem tsum_unif_update (i : ι) (F : (ι → Y) → ℝ≥0∞) :
-    ∑' g, uniformAnswer (ι → Y) g * F g =
-      ∑' g, uniformAnswer (ι → Y) g * ∑' y, uniformAnswer Y y * F (Function.update g i y) := by
-  simp only [uniformAnswer_apply, tsum_fintype]
-  let e : Equiv.Perm ((ι → Y) × Y) :=
-    Function.Involutive.toPerm (fun p => (Function.update p.1 i p.2, p.1 i)) (by
-      intro p; simp)
-  have key : ∑ p : (ι → Y) × Y, F (Function.update p.1 i p.2) = ∑ p : (ι → Y) × Y, F p.1 :=
-    Fintype.sum_equiv e _ _ (fun p => rfl)
-  rw [Fintype.sum_prod_type, Fintype.sum_prod_type] at key
-  simp only [Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at key
-  simp_rw [← Finset.mul_sum]
-  rw [key, ← Finset.mul_sum, ← mul_assoc (Fintype.card Y : ℝ≥0∞)⁻¹,
-    ENNReal.inv_mul_cancel (by simp [Fintype.card_ne_zero]) (by simp), one_mul]
-
-theorem unif_update (i : ι) (f : (ι → Y) → PMF β) :
-    (uniformAnswer (ι → Y)).bind f =
-      (uniformAnswer (ι → Y)).bind fun g => (uniformAnswer Y).bind fun y => f (Function.update g i y) := by
-  apply PMF.ext
-  intro b
-  simp only [PMF.bind_apply]
-  exact tsum_unif_update i (fun g => f g b)
-
-end Uniform
-
-/-! ## Eager evaluation of the lazy oracle -/
-
-section Eager
-
-variable {σ : OracleSpec} {α : Type}
-
-/-- Every point a program may query, on any answer path. -/
-def pts : AdaptiveComp σ α → Finset σ.Domain
-  | .ret _ => ∅
-  | .call d k => insert d (Finset.univ.biUnion fun r => pts (k r))
-
-/-- The oracle that answers from the log, then from `H` on `D`. -/
-noncomputable def ext (D : Finset σ.Domain) (L : QueryLog σ) (H : D → σ.Range) : σ.Domain → σ.Range :=
-  fun x => (L.lookup x).getD (if h : x ∈ D then H ⟨x, h⟩ else default)
-
-theorem lookup_cons (L : QueryLog σ) (d x : σ.Domain) (r : σ.Range) :
-    QueryLog.lookup ((d, r) :: L) x = if x = d then some r else L.lookup x := by
-  by_cases h : x = d
-  · subst h; simp [QueryLog.lookup]
-  · simp [QueryLog.lookup, Ne.symm h, h]
-
-/-- The lazy oracle is a uniformly random function on any finite set
-containing the program's queries. -/
-theorem run_eager (D : Finset σ.Domain) (c : AdaptiveComp σ α) (hc : pts c ⊆ D) (L : QueryLog σ) :
-    (c.run L).map Prod.fst = (uniformAnswer (D → σ.Range)).map fun H => evalAt (ext D L H) c := by
-  induction c generalizing L with
-  | ret a => simp only [run, PMF.pure_map, evalAt]; exact (PMF.map_const _ _).symm
-  | call d k ih =>
-    have hd : d ∈ D := hc (Finset.mem_insert_self _ _)
-    have hk : ∀ r, pts (k r) ⊆ D := fun r =>
-      (Finset.subset_biUnion_of_mem (fun r => pts (k r)) (Finset.mem_univ r)).trans
-        ((Finset.subset_insert _ _).trans hc)
-    cases hl : L.lookup d with
-    | some r =>
-      rw [run, hl, ih r (hk r)]
-      congr 1
-      funext H
-      show evalAt _ (k r) = evalAt _ (k (ext D L H d))
-      simp [ext, hl]
-    | none =>
-      rw [run, hl, PMF.map_bind]
-      simp_rw [fun r => ih r (hk r) (L.append d r)]
-      simp only [PMF.map]
-      rw [unif_update (⟨d, hd⟩ : D)]
-      rw [PMF.bind_comm]
-      congr 1; funext H; congr 1; funext y
-      have he : ext D L (Function.update H ⟨d, hd⟩ y) = ext D (L.append d y) H := by
-        funext x
-        by_cases hx : x = d
-        · subst hx; simp [ext, hl, QueryLog.append, lookup_cons, hd]
-        · have : ∀ h : x ∈ D, (⟨x, h⟩ : D) ≠ ⟨d, hd⟩ := fun h e => hx (congrArg Subtype.val e)
-          simp only [ext, QueryLog.append, lookup_cons, hx, if_false]
-          split_ifs with h
-          · rw [Function.update_of_ne (this h)]
-          · rfl
-      have hy : ext D (L.append d y) H d = y := by simp [ext, QueryLog.append, lookup_cons]
-      simp only [Function.comp_apply, evalAt, he, hy]
-
-/-- Programs that agree under every fixed oracle have the same lazy-oracle
-distribution: extra queries are invisible. -/
-theorem simulateQ_congr {c c' : AdaptiveComp σ α} (h : ∀ H, evalAt H c = evalAt H c') :
-    AdaptiveComp.simulateQ c = AdaptiveComp.simulateQ c' := by
-  unfold AdaptiveComp.simulateQ
-  rw [run_eager (pts c ∪ pts c') c Finset.subset_union_left,
-    run_eager (pts c ∪ pts c') c' Finset.subset_union_right]
-  simp_rw [h]
-
-end Eager
-
-/-! ## Chains of fresh queries -/
-
-section Chain
-
-variable {σ : OracleSpec} {V : Type} [DecidableEq V]
-
-/-- Query the vertices `ts` in order; vertex `t`'s input is computed from the
-answers so far, and its answer is recorded at `t`. -/
-def chain (inp : (V → σ.Range) → V → σ.Domain) : List V → (V → σ.Range) → AdaptiveComp σ (V → σ.Range)
-  | [], a => .ret a
-  | t :: ts, a => .call (inp a t) fun r => chain inp ts (Function.update a t r)
-
-/-- The same answers, sampled without an oracle. -/
-noncomputable def sdist : List V → (V → σ.Range) → PMF (V → σ.Range)
-  | [], a => PMF.pure a
-  | t :: ts, a => (uniformAnswer σ.Range).bind fun r => sdist ts (Function.update a t r)
-
-/-- The log entries of a chain with final answers `a`. -/
-def entries (inp : (V → σ.Range) → V → σ.Domain) (ts : List V) (a : V → σ.Range) : QueryLog σ :=
-  (ts.map fun t => (inp a t, a t)).reverse
-
-/-- The chain under a fixed oracle. -/
-def pchain (H : σ.Domain → σ.Range) (inp : (V → σ.Range) → V → σ.Domain) :
-    List V → (V → σ.Range) → (V → σ.Range)
-  | [], a => a
-  | t :: ts, a => pchain H inp ts (Function.update a t (H (inp a t)))
-
-theorem evalAt_chain_bind {β : Type} (H : σ.Domain → σ.Range) (inp : (V → σ.Range) → V → σ.Domain)
-    (ts : List V) (a : V → σ.Range) (k : (V → σ.Range) → AdaptiveComp σ β) :
-    evalAt H ((chain inp ts a).bind k) = evalAt H (k (pchain H inp ts a)) := by
-  induction ts generalizing a with
-  | nil => rfl
-  | cons t ts ih => exact ih _
-
-theorem sdist_support {ts : List V} {a a' : V → σ.Range} (h : a' ∈ (sdist ts a).support) :
-    ∀ x ∉ ts, a' x = a x := by
-  induction ts generalizing a with
-  | nil =>
-    intro x _
-    simp only [sdist, PMF.support_pure, Set.mem_singleton_iff] at h
-    rw [h]
-  | cons t ts ih =>
-    intro x hx
-    simp only [sdist, PMF.support_bind, Set.mem_iUnion] at h
-    obtain ⟨r, _, hr⟩ := h
-    rw [ih hr x (fun h => hx (List.mem_cons_of_mem _ h)),
-      Function.update_of_ne (fun e => hx (by subst e; exact List.mem_cons_self))]
-
-theorem sdist_append (ts us : List V) (a : V → σ.Range) :
-    sdist (ts ++ us) a = (sdist ts a).bind (sdist us) := by
-  induction ts generalizing a with
-  | nil => simp [sdist]
-  | cons t ts ih => simp [sdist, ih, PMF.bind_bind]
-
-/-- **Fresh queries are uniform answers.** Running a chain of vertices whose
-inputs are distinct and absent from the log samples their answers uniformly and
-logs them. -/
-theorem run_chain_bind {β : Type} (inp : (V → σ.Range) → V → σ.Domain) (Dep : V → V → Prop)
-    (k : (V → σ.Range) → AdaptiveComp σ β) :
-    ∀ (ts : List V) (a : V → σ.Range) (L : QueryLog σ), ts.Nodup →
-      (∀ t ∈ ts, ∀ a b, (∀ w, Dep t w → a w = b w) → inp a t = inp b t) →
-      (∀ t ∈ ts, ¬ Dep t t) →
-      ts.Pairwise (fun x y => ¬ Dep x y) →
-      (∀ t ∈ ts, ∀ t' ∈ ts, t ≠ t' → ∀ a b, inp a t ≠ inp b t') →
-      (∀ t ∈ ts, ∀ a, L.lookup (inp a t) = none) →
-      ((chain inp ts a).bind k).run L = (sdist ts a).bind fun a' => (k a').run (entries inp ts a' ++ L)
-  | [], a, L, _, _, _, _, _, _ => by simp [chain, sdist, entries, AdaptiveComp.bind]
-  | t :: ts, a, L, hnd, hloc, hirr, htopo, hdist, hfresh => by
-    have hnd' := List.nodup_cons.mp hnd
-    have htopo' := List.pairwise_cons.mp htopo
-    change (AdaptiveComp.call (inp a t) fun r => (chain inp ts (Function.update a t r)).bind k).run L = _
-    rw [run, hfresh t List.mem_cons_self a]
-    simp only [sdist, PMF.bind_bind]
-    congr 1; funext r
-    rw [run_chain_bind inp Dep k ts _ _ hnd'.2
-      (fun t' h => hloc t' (List.mem_cons_of_mem _ h))
-      (fun t' h => hirr t' (List.mem_cons_of_mem _ h)) htopo'.2
-      (fun t₁ h₁ t₂ h₂ => hdist t₁ (List.mem_cons_of_mem _ h₁) t₂ (List.mem_cons_of_mem _ h₂))]
-    · apply bind_congr_support
-      intro a' ha'
-      have hs := sdist_support ha'
-      have hat : a' t = r := by rw [hs t hnd'.1]; simp
-      have hinp : inp a' t = inp a t := by
-        apply hloc t List.mem_cons_self
-        intro w hw
-        have hwts : w ∉ ts := fun h => htopo'.1 w h hw
-        rw [hs w hwts, Function.update_of_ne]
-        intro e
-        rw [e] at hw
-        exact hirr t List.mem_cons_self hw
-      simp [entries, hat, hinp, QueryLog.append]
-    · intro t' ht' a'
-      simp only [QueryLog.append, lookup_cons]
-      rw [if_neg (hdist t' (List.mem_cons_of_mem _ ht') t List.mem_cons_self
-        (fun e => hnd'.1 (e ▸ ht')) a' a)]
-      exact hfresh t' (List.mem_cons_of_mem _ ht') a'
-
-end Chain
-
-/-! ## Identical until bad -/
-
-section Bad
-
-variable {σ : OracleSpec} {α : Type}
-
-/-- The probability that a lazy run from `L` queries a point of `X`. -/
-noncomputable def bad (X : Set σ.Domain) : AdaptiveComp σ α → QueryLog σ → ℝ≥0∞
-  | .ret _, _ => 0
-  | .call d k, L => by
-    classical
-    exact if d ∈ X then 1 else
-      match L.lookup d with
-      | some r => bad X (k r) L
-      | none => ∑' r, uniformAnswer σ.Range r * bad X (k r) (L.append d r)
-
-theorem bad_call_not_mem {X : Set σ.Domain} {d : σ.Domain} {k : σ.Range → AdaptiveComp σ α}
-    {L : QueryLog σ} (hd : d ∉ X) :
-    bad X (.call d k) L = match L.lookup d with
-      | some r => bad X (k r) L
-      | none => ∑' r, uniformAnswer σ.Range r * bad X (k r) (L.append d r) := by
-  simp only [bad, hd, if_false]
-
-/-- **Identical until bad.** Runs from two logs that agree off `X` give every
-result probabilities within the probability of querying `X`. -/
-theorem run_le_add_bad (X : Set σ.Domain) (c : AdaptiveComp σ α) (a : α) :
-    ∀ L₁ L₂ : QueryLog σ, (∀ x ∉ X, L₁.lookup x = L₂.lookup x) →
-      ((c.run L₁).map Prod.fst) a ≤ ((c.run L₂).map Prod.fst) a + bad X c L₂ := by
-  induction c with
-  | ret b => intro L₁ L₂ _; simp [run, bad, PMF.pure_map]
-  | call d k ih =>
-    intro L₁ L₂ hL
-    by_cases hd : d ∈ X
-    · simp only [bad, hd, if_true]
-      exact (PMF.coe_le_one _ _).trans le_add_self
-    rw [bad_call_not_mem hd]
-    have hl := hL d hd
-    rw [run, run, hl]
-    cases hl2 : L₂.lookup d with
-    | some r => exact ih r L₁ L₂ hL
-    | none =>
-      simp only [PMF.map_bind, PMF.bind_apply]
-      rw [← ENNReal.tsum_add]
-      refine ENNReal.tsum_le_tsum fun r => ?_
-      rw [← mul_add]
-      gcongr
-      refine ih r _ _ fun x hx => ?_
-      simp only [QueryLog.append, lookup_cons]
-      split_ifs
-      · rfl
-      · exact hL x hx
-
-theorem bad_le_one (X : Set σ.Domain) (c : AdaptiveComp σ α) : ∀ L : QueryLog σ, bad X c L ≤ 1 := by
-  induction c with
-  | ret b => intro L; simp [bad]
-  | call d k ih =>
-    intro L
-    by_cases hd : d ∈ X
-    · simp [bad, hd]
-    · rw [bad_call_not_mem hd]
-      split
-      · exact ih _ _
-      · calc ∑' r, uniformAnswer σ.Range r * bad X (k r) _ ≤ ∑' r, uniformAnswer σ.Range r * 1 :=
-              ENNReal.tsum_le_tsum fun r => by gcongr; exact ih _ _
-          _ = 1 := by simp only [mul_one]; exact (uniformAnswer σ.Range).tsum_coe
-
-theorem bad_union (X Y : Set σ.Domain) (c : AdaptiveComp σ α) :
-    ∀ L : QueryLog σ, bad (X ∪ Y) c L ≤ bad X c L + bad Y c L := by
-  induction c with
-  | ret b => intro L; simp [bad]
-  | call d k ih =>
-    intro L
-    by_cases hx : d ∈ X
-    · rw [show bad X (.call d k) L = 1 by simp [bad, hx]]
-      exact (bad_le_one _ _ _).trans le_self_add
-    by_cases hy : d ∈ Y
-    · rw [show bad Y (.call d k) L = 1 by simp [bad, hy]]
-      exact (bad_le_one _ _ _).trans le_add_self
-    have hxy : d ∉ X ∪ Y := fun h => h.elim hx hy
-    rw [bad_call_not_mem hx, bad_call_not_mem hy, bad_call_not_mem hxy]
-    split
-    · exact ih _ _
-    · rw [← ENNReal.tsum_add]
-      exact ENNReal.tsum_le_tsum fun r => by rw [← mul_add]; gcongr; exact ih _ _
-
-theorem bad_empty (c : AdaptiveComp σ α) : ∀ L : QueryLog σ, bad ∅ c L = 0 := by
-  induction c with
-  | ret b => intro L; simp [bad]
-  | call d k ih =>
-    intro L
-    rw [bad_call_not_mem (Set.notMem_empty d)]
-    split
-    · exact ih _ _
-    · simp [ih]
-
-/-- Union bound over a list of points. -/
-theorem bad_list {β : Type} (f : β → σ.Domain) (c : AdaptiveComp σ α) (L : QueryLog σ) :
-    ∀ ts : List β, bad {x | ∃ t ∈ ts, x = f t} c L ≤ (ts.map fun t => bad {f t} c L).sum
-  | [] => by simp [bad_empty]
-  | t :: ts => by
-    have hs : {x | ∃ t' ∈ t :: ts, x = f t'} = {f t} ∪ {x | ∃ t' ∈ ts, x = f t'} := by
-      ext x; simp
-    rw [hs, List.map_cons, List.sum_cons]
-    exact (bad_union _ _ c L).trans (add_le_add le_rfl (bad_list f c L ts))
-
-/-- **Guessing.** A program of at most `q` calls queries `f y`, for `y` uniform
-and `f` injective, with probability at most `q/|Y|`. -/
-theorem tsum_bad_guess {Y : Type} [Fintype Y] [Nonempty Y] (f : Y → σ.Domain)
-    (hf : Function.Injective f) :
-    ∀ (c : AdaptiveComp σ α) (q : Nat), Within q c → ∀ L : QueryLog σ,
-      ∑' y, uniformAnswer Y y * bad {f y} c L ≤ q * (Fintype.card Y : ℝ≥0∞)⁻¹ := by
-  intro c
-  induction c with
-  | ret b => intro q _ L; simp [bad]
-  | call d k ih =>
-    intro q hq L
-    cases q with
-    | zero => exact absurd hq (by simp [Within])
-    | succ q =>
-    have hw : ∀ r, Within q (k r) := hq
-    set B : Y → ℝ≥0∞ := fun y => match L.lookup d with
-      | some r => bad {f y} (k r) L
-      | none => ∑' r, uniformAnswer σ.Range r * bad {f y} (k r) (L.append d r) with hB
-    have hpt : ∀ y, bad {f y} (.call d k) L ≤ (if d = f y then 1 else 0) + B y := by
-      intro y
-      by_cases h : d = f y
-      · rw [if_pos h, show bad {f y} (.call d k) L = 1 by simp [bad, h]]
-        exact le_self_add
-      · rw [if_neg h, zero_add, bad_call_not_mem (by simpa using h)]
-    have h1 : ∑' y, uniformAnswer Y y * (if d = f y then (1 : ℝ≥0∞) else 0) ≤
-        (Fintype.card Y : ℝ≥0∞)⁻¹ := by
-      by_cases hex : ∃ y₀, d = f y₀
-      · obtain ⟨y₀, hy₀⟩ := hex
-        rw [tsum_eq_single y₀]
-        · simp [hy₀]
-        · intro y hy
-          rw [if_neg (fun e => hy (hf (e.symm.trans hy₀)))]
-          simp
-      · simp only [not_exists] at hex
-        simp [hex]
-    have h2 : ∑' y, uniformAnswer Y y * B y ≤ q * (Fintype.card Y : ℝ≥0∞)⁻¹ := by
-      rw [hB]
-      split
-      · exact ih _ q (hw _) L
-      · simp_rw [← ENNReal.tsum_mul_left]
-        rw [ENNReal.tsum_comm]
-        calc ∑' r, ∑' y, uniformAnswer Y y * (uniformAnswer σ.Range r * bad {f y} (k r) (L.append d r))
-            = ∑' r, uniformAnswer σ.Range r * ∑' y, uniformAnswer Y y * bad {f y} (k r) (L.append d r) := by
-              congr 1; funext r; rw [← ENNReal.tsum_mul_left]; congr 1; funext y; ring
-          _ ≤ ∑' r, uniformAnswer σ.Range r * (q * (Fintype.card Y : ℝ≥0∞)⁻¹) :=
-              ENNReal.tsum_le_tsum fun r => by gcongr; exact ih r q (hw r) _
-          _ = q * (Fintype.card Y : ℝ≥0∞)⁻¹ := by
-              rw [ENNReal.tsum_mul_right, (uniformAnswer σ.Range).tsum_coe, one_mul]
-    calc ∑' y, uniformAnswer Y y * bad {f y} (.call d k) L
-        ≤ ∑' y, (uniformAnswer Y y * (if d = f y then 1 else 0) + uniformAnswer Y y * B y) :=
-          ENNReal.tsum_le_tsum fun y => by rw [← mul_add]; gcongr; exact hpt y
-      _ = ∑' y, uniformAnswer Y y * (if d = f y then 1 else 0) + ∑' y, uniformAnswer Y y * B y :=
-          ENNReal.tsum_add
-      _ ≤ (Fintype.card Y : ℝ≥0∞)⁻¹ + q * (Fintype.card Y : ℝ≥0∞)⁻¹ := add_le_add h1 h2
-      _ = ((q + 1 : Nat) : ℝ≥0∞) * (Fintype.card Y : ℝ≥0∞)⁻¹ := by push_cast; ring
-
-end Bad
-
-end ArkMc.Privacy
 
 /-! ## Symbolic trees -/
 
@@ -584,7 +204,7 @@ end ArkMc.Privacy
 
 namespace ArkMc.Privacy
 
-open Tm
+open Tm LazyOracle
 
 section Split
 
@@ -957,7 +577,7 @@ end ArkMc.Privacy
 
 namespace ArkMc.Privacy
 
-open Tm
+open Tm LazyOracle
 
 section Instance
 
@@ -1064,7 +684,7 @@ end ArkMc.Privacy
 
 namespace ArkMc.Privacy
 
-open Tm
+open Tm LazyOracle
 
 section InstanceForest
 
@@ -1163,7 +783,7 @@ end ArkMc.Privacy
 
 namespace ArkMc.Privacy
 
-open Tm
+open Tm LazyOracle
 
 section Vertices
 
@@ -1357,182 +977,11 @@ end Inputs
 
 end ArkMc.Privacy
 
-/-! ## Generic facts about chains, sampling and bad events -/
-
-namespace ArkMc.Privacy
-
-open AdaptiveComp VCContract
-open scoped ENNReal
-
-section Generic
-
-variable {σ : OracleSpec} {V : Type} [DecidableEq V]
-
-theorem pchain_append (H : σ.Domain → σ.Range) (inp : (V → σ.Range) → V → σ.Domain) (ts us : List V)
-    (a : V → σ.Range) : pchain H inp (ts ++ us) a = pchain H inp us (pchain H inp ts a) := by
-  induction ts generalizing a with
-  | nil => rfl
-  | cons t ts ih => exact ih _
-
-theorem pchain_not_mem (H : σ.Domain → σ.Range) (inp : (V → σ.Range) → V → σ.Domain) :
-    ∀ (ts : List V) (a : V → σ.Range) (x : V), x ∉ ts → pchain H inp ts a x = a x
-  | [], _, _, _ => rfl
-  | t :: ts, a, x, hx => by
-    rw [pchain, pchain_not_mem H inp ts _ x (fun h => hx (List.mem_cons_of_mem _ h)),
-      Function.update_of_ne (fun e => hx (by rw [e]; exact List.mem_cons_self))]
-
-/-- A chain under a fixed oracle computes the true digests, when it lists
-children before parents. -/
-theorem pchain_correct (H : σ.Domain → σ.Range) (inp : (V → σ.Range) → V → σ.Domain)
-    (Dep : V → V → Prop) (I : V → σ.Range)
-    (hI : ∀ t a, (∀ w, Dep t w → a w = I w) → H (inp a t) = I t) :
-    ∀ (ts : List V) (a : V → σ.Range), ts.Nodup → (∀ t ∈ ts, ¬ Dep t t) →
-      ts.Pairwise (fun x y => ¬ Dep x y) → (∀ t ∈ ts, ∀ w, Dep t w → w ∈ ts ∨ a w = I w) →
-      ∀ t ∈ ts, pchain H inp ts a t = I t
-  | [], _, _, _, _, _ => by simp
-  | t :: ts, a, hnd, hirr, htopo, hcl => by
-    have hnd' := List.nodup_cons.mp hnd
-    have htopo' := List.pairwise_cons.mp htopo
-    have ht : H (inp a t) = I t := by
-      apply hI
-      intro w hw
-      rcases hcl t List.mem_cons_self w hw with h | h
-      · rcases List.mem_cons.mp h with h | h
-        · subst h; exact absurd hw (hirr w List.mem_cons_self)
-        · exact absurd hw (htopo'.1 w h)
-      · exact h
-    intro x hx
-    rw [pchain]
-    rcases List.mem_cons.mp hx with rfl | hx
-    · rw [pchain_not_mem H inp ts _ x hnd'.1]; simp [ht]
-    · apply pchain_correct H inp Dep I hI ts _ hnd'.2 (fun t' h => hirr t' (List.mem_cons_of_mem _ h))
-        htopo'.2 _ x hx
-      intro t' ht' w hw
-      rcases hcl t' (List.mem_cons_of_mem _ ht') w hw with h | h
-      · rcases List.mem_cons.mp h with rfl | h
-        · right; simp [ht]
-        · left; exact h
-      · by_cases e : w = t
-        · subst e; right; simp [ht]
-        · right; rw [Function.update_of_ne e]; exact h
-
-theorem sdist_update_comm {t : V} {r : σ.Range} :
-    ∀ (ts : List V) (a : V → σ.Range), t ∉ ts →
-      sdist ts (Function.update a t r) = (sdist ts a).map (Function.update · t r)
-  | [], a, _ => by simp [sdist, PMF.pure_map]
-  | t' :: ts, a, ht => by
-    have hne : t ≠ t' := fun e => ht (e ▸ List.mem_cons_self)
-    simp only [sdist, PMF.map_bind]
-    congr 1; funext r'
-    rw [Function.update_comm hne, sdist_update_comm ts _ (fun h => ht (List.mem_cons_of_mem _ h))]
-
-/-- Expectation of a nonnegative function. -/
-noncomputable def ex {α : Type} (p : PMF α) (F : α → ℝ≥0∞) : ℝ≥0∞ := ∑' x, p x * F x
-
-theorem ex_bind {α β : Type} (p : PMF α) (f : α → PMF β) (F : β → ℝ≥0∞) :
-    ex (p.bind f) F = ex p (fun x => ex (f x) F) := by
-  simp only [ex, PMF.bind_apply]
-  simp_rw [← ENNReal.tsum_mul_right, ← ENNReal.tsum_mul_left, mul_assoc]
-  exact ENNReal.tsum_comm
-
-theorem ex_pure {α : Type} (a : α) (F : α → ℝ≥0∞) : ex (PMF.pure a) F = F a := by
-  simp only [ex, PMF.pure_apply]
-  rw [tsum_eq_single a (fun b hb => by simp [hb])]
-  simp
-
-theorem ex_map {α β : Type} (p : PMF α) (g : α → β) (F : β → ℝ≥0∞) :
-    ex (p.map g) F = ex p (F ∘ g) := by
-  rw [PMF.map, ex_bind]; simp [Function.comp_def, ex_pure]
-
-theorem ex_comm {α β : Type} (p : PMF α) (q : PMF β) (F : α → β → ℝ≥0∞) :
-    ex p (fun x => ex q (F x)) = ex q (fun y => ex p (fun x => F x y)) := by
-  simp only [ex]
-  simp_rw [← ENNReal.tsum_mul_left]
-  rw [ENNReal.tsum_comm]
-  congr 1; funext y; congr 1; funext x; ring
-
-theorem ex_const {α : Type} (p : PMF α) (c : ℝ≥0∞) : ex p (fun _ => c) = c := by
-  simp [ex, ENNReal.tsum_mul_right]
-
-theorem ex_mono {α : Type} (p : PMF α) {F G : α → ℝ≥0∞} (h : ∀ x, F x ≤ G x) : ex p F ≤ ex p G :=
-  ENNReal.tsum_le_tsum fun x => by gcongr; exact h x
-
-theorem ex_add {α : Type} (p : PMF α) (F G : α → ℝ≥0∞) : ex p (fun x => F x + G x) = ex p F + ex p G := by
-  simp only [ex, mul_add]; exact ENNReal.tsum_add
-
-theorem ex_list_sum {α β : Type} (p : PMF α) (l : List β) (F : β → α → ℝ≥0∞) :
-    ex p (fun x => (l.map fun t => F t x).sum) = (l.map fun t => ex p (F t)).sum := by
-  induction l with
-  | nil => simp [ex]
-  | cons t l ih => simp only [List.map_cons, List.sum_cons, ex_add, ih]
-
-/-- Resampling one sampled answer leaves the sample distribution unchanged. -/
-theorem ex_sdist_update (F : (V → σ.Range) → ℝ≥0∞) :
-    ∀ (ts : List V) (a : V → σ.Range) (w : V), ts.Nodup → w ∈ ts →
-      ex (sdist ts a) F = ex (sdist ts a) fun x => ex (uniformAnswer σ.Range) fun y => F (Function.update x w y)
-  | [], _, _, _, hw => by simp at hw
-  | t :: ts, a, w, hnd, hw => by
-    have hnd' := List.nodup_cons.mp hnd
-    simp only [sdist, ex_bind]
-    rcases List.mem_cons.mp hw with rfl | hw
-    · simp_rw [sdist_update_comm ts a hnd'.1, ex_map, Function.comp_def, Function.update_idem]
-      rw [ex_const, ex_comm]
-    · congr 1; funext r
-      exact ex_sdist_update F ts _ w hnd'.2 hw
-
-/-- `bad` only looks at the log off the bad set. -/
-theorem bad_congr {α : Type} (X : Set σ.Domain) (c : AdaptiveComp σ α) :
-    ∀ L₁ L₂ : QueryLog σ, (∀ x ∉ X, L₁.lookup x = L₂.lookup x) → bad X c L₁ = bad X c L₂ := by
-  induction c with
-  | ret b => intro _ _ _; rfl
-  | call d k ih =>
-    intro L₁ L₂ hL
-    by_cases hd : d ∈ X
-    · simp [bad, hd]
-    rw [bad_call_not_mem hd, bad_call_not_mem hd, hL d hd]
-    split
-    · exact ih _ _ _ hL
-    · congr 1; funext r; congr 1
-      refine ih _ _ _ fun x hx => ?_
-      simp only [QueryLog.append, lookup_cons]
-      split_ifs
-      · rfl
-      · exact hL x hx
-
-theorem lookup_eq_none_of {L : QueryLog σ} {x : σ.Domain} (h : ∀ e ∈ L, e.1 ≠ x) : L.lookup x = none := by
-  simp only [QueryLog.lookup, Option.map_eq_none_iff, List.find?_eq_none]
-  intro e he; simpa using h e he
-
-theorem lookup_append_none {A B : QueryLog σ} {x : σ.Domain} (h : B.lookup x = none) :
-    QueryLog.lookup (A ++ B) x = A.lookup x := by
-  simp only [QueryLog.lookup, List.find?_append] at h ⊢
-  cases hA : List.find? (fun p => decide (p.1 = x)) A with
-  | some e => simp
-  | none => simpa using h
-
-theorem entries_congr (inp₁ inp₂ : (V → σ.Range) → V → σ.Domain) (ts : List V) (a b : V → σ.Range)
-    (h : ∀ t ∈ ts, inp₁ a t = inp₂ b t ∧ a t = b t) : entries inp₁ ts a = entries inp₂ ts b := by
-  simp only [entries]
-  congr 1
-  exact List.map_congr_left fun t ht => by rw [(h t ht).1, (h t ht).2]
-
-theorem lookup_entries_none (inp : (V → σ.Range) → V → σ.Domain) (ts : List V) (a : V → σ.Range)
-    {x : σ.Domain} (h : ∀ t ∈ ts, inp a t ≠ x) : (entries inp ts a).lookup x = none := by
-  apply lookup_eq_none_of
-  intro e he
-  simp only [entries, List.mem_reverse, List.mem_map] at he
-  obtain ⟨t, ht, rfl⟩ := he
-  exact h t ht
-
-end Generic
-
-end ArkMc.Privacy
-
 /-! ## The real and the simulated experiment -/
 
 namespace ArkMc.Privacy
 
-open AdaptiveComp VCContract Tm
+open AdaptiveComp VCContract Tm LazyOracle
 open scoped ENNReal
 
 section Assembly
@@ -1893,7 +1342,7 @@ end ArkMc.Privacy
 
 namespace ArkMc.Privacy
 
-open AdaptiveComp VCContract
+open AdaptiveComp VCContract LazyOracle
 open scoped ENNReal
 
 theorem evalAt_bind' {σ : OracleSpec} {α β : Type} (H : σ.Domain → σ.Range) (c : AdaptiveComp σ α)
@@ -1942,7 +1391,7 @@ end ArkMc.Privacy
 
 namespace ArkMc
 
-open VCContract VectorCommitment AdaptiveComp ArkMc.Privacy
+open VCContract VectorCommitment AdaptiveComp ArkMc.Privacy LazyOracle
 open scoped ENNReal
 
 variable {κ : Nat}
@@ -2012,7 +1461,7 @@ theorem privacy_rom' {m s : Nat} (r : RomConfig κ) (n : Nat) (saltBytes : List.
     show ex pm.honestCoins (fun c => simulateQ ((pm.honest msg c qs).bind observe) true) = _
     have hc : ∀ c : Vector (List.Vector Bool s) n, simulateQ ((pm.honest msg c qs).bind observe) =
         simulateQ ((realProg r n saltBytes fixed msgL qs' c.get).bind observe) := fun c =>
-      simulateQ_congr fun H => by rw [evalAt_bind', evalAt_bind', hfaith c H]
+      simulateQ_congr fun H => by rw [Privacy.evalAt_bind', Privacy.evalAt_bind', hfaith c H]
     refine (congrArg (ex pm.honestCoins) (funext fun c => by rw [hc c])).trans ?_
     refine ex_uniform_vector pm.honestCoins huniform
       (fun g => simulateQ ((realProg r n saltBytes fixed msgL qs' g).bind observe) true) |>.trans ?_
@@ -2048,6 +1497,5 @@ theorem privacy_rom' {m s : Nat} (r : RomConfig κ) (n : Nat) (saltBytes : List.
   have hc := core_le r n saltBytes fixed msgL qs' hfit hsalt q observe hobs
   rw [vertexCount_eq r n H₀, hreal, hideal]
   exact hc
-
 
 end ArkMc

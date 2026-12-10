@@ -1,54 +1,22 @@
-import VectorCommitment.Properties.Probability.AdaptiveCollision
-import VectorCommitment.Contract
+import VectorCommitment.Properties.Probability.LazyOracle.Basic
 
-/-! # Lemmas about the lazy random oracle
+/-! # Identical until bad
 
-A shared library for the random-oracle proofs of ark-mc (hiding, equivocation,
-extractability). Everything is about `AdaptiveComp.run`, the lazy random oracle
-that answers a new query with `uniformAnswer σ.Range`, caches it at the head of
-the log, and reuses cached answers.
-
-1. Basic run facts: lookup in an extended log; unfolding `run` at a cached
-   and at a fresh query.
-2. Identical until bad: the fundamental lemma for `PMF`s (`AgreeOff`) and for
-   programs/logs that agree until a query falls in a set `S` (`hit`, `track`).
-3. Guessing: a program of `≤ q` calls independent of a secret set queries it
-   with probability `≤ q·δ`, where `δ` bounds the chance that a fixed point is
-   secret (`q·k/N` for `k` points spread over `N` equally likely values).
+The fundamental lemma for `PMF`s (`AgreeOff`) and for programs and logs that
+agree until a query falls in a set `S` (`hit`, `track`, `untilBad_bind`); the
+probability `bad X c L` that a lazy run queries `X`, with the same lemma for
+two logs agreeing off `X` (`run_le_add_bad`) and the guessing bound for one
+uniform point (`tsum_bad_guess`).
 -/
 
-namespace ArkMc.Oracle
+namespace LazyOracle
 
-open AdaptiveComp VCContract
+open AdaptiveComp VCContract VectorCommitment VectorCommitment.Probability
 open scoped ENNReal
 
 variable {σ : OracleSpec} {α β : Type}
 
-/-! ## 1. Basic run facts -/
-
-section Basic
-
-/-- Lookup in a log extended by one entry at the head. -/
-theorem lookup_append (L : QueryLog σ) (d : σ.Domain) (r : σ.Range) (x : σ.Domain) :
-    (L.append d r).lookup x = if d = x then some r else L.lookup x := by
-  by_cases h : d = x
-  · subst h; simp [QueryLog.lookup, QueryLog.append]
-  · simp [QueryLog.lookup, QueryLog.append, h]
-
-/-- Run unfolding at a cached query. -/
-theorem run_call_of_some {d : σ.Domain} {k : σ.Range → AdaptiveComp σ α} {L : QueryLog σ}
-    {r : σ.Range} (h : L.lookup d = some r) : (call d k).run L = (k r).run L := by
-  rw [run, h]
-
-/-- Run unfolding at a fresh query. -/
-theorem run_call_of_none {d : σ.Domain} {k : σ.Range → AdaptiveComp σ α} {L : QueryLog σ}
-    (h : L.lookup d = none) :
-    (call d k).run L = (uniformAnswer σ.Range).bind fun r => (k r).run (L.append d r) := by
-  rw [run, h]
-
-end Basic
-
-/-! ## 2. Identical until bad -/
+/-! ## Identical until bad for distributions and programs -/
 
 section UntilBad
 
@@ -357,201 +325,167 @@ theorem untilBad_bind {ω : Type} (ν : PMF ω) (S : ω → Set σ.Domain)
 
 end UntilBad
 
-/-! ## 3. Guessing a hidden set -/
+/-! ## The probability of querying a set -/
 
-section Guessing
+section Bad
 
-open MeasureTheory
+variable {σ : OracleSpec} {α : Type}
 
-/-- Weighted core of the guessing bound: for any weights `m` on secrets with
-`∑ₜ m t · [x ∈ P t] ≤ δ` for every point `x`, a program of `≤ q` calls that does
-not depend on the secret queries the secret set with weighted probability
-`≤ q·δ`. -/
-theorem hit_guess_weighted {T : Type} (m : T → ℝ≥0∞) (P : T → Set σ.Domain) {δ : ℝ≥0∞}
-    (hδ : ∀ x, ∑' t, {t | x ∈ P t}.indicator m t ≤ δ) {c : AdaptiveComp σ α} {q : Nat}
-    (hc : Within q c) (L : QueryLog σ) :
-    ∑' t, m t * hit (P t) c L true ≤ q * δ := by
-  induction c generalizing q L with
-  | ret a => simp
+/-- The probability that a lazy run from `L` queries a point of `X`. -/
+noncomputable def bad (X : Set σ.Domain) : AdaptiveComp σ α → QueryLog σ → ℝ≥0∞
+  | .ret _, _ => 0
+  | .call d k, L => by
+    classical
+    exact if d ∈ X then 1 else
+      match L.lookup d with
+      | some r => bad X (k r) L
+      | none => ∑' r, uniformAnswer σ.Range r * bad X (k r) (L.append d r)
+
+theorem bad_call_not_mem {X : Set σ.Domain} {d : σ.Domain} {k : σ.Range → AdaptiveComp σ α}
+    {L : QueryLog σ} (hd : d ∉ X) :
+    bad X (.call d k) L = match L.lookup d with
+      | some r => bad X (k r) L
+      | none => ∑' r, uniformAnswer σ.Range r * bad X (k r) (L.append d r) := by
+  simp only [bad, hd, if_false]
+
+/-- **Identical until bad.** Runs from two logs that agree off `X` give every
+result probabilities within the probability of querying `X`. -/
+theorem run_le_add_bad (X : Set σ.Domain) (c : AdaptiveComp σ α) (a : α) :
+    ∀ L₁ L₂ : QueryLog σ, (∀ x ∉ X, L₁.lookup x = L₂.lookup x) →
+      ((c.run L₁).map Prod.fst) a ≤ ((c.run L₂).map Prod.fst) a + bad X c L₂ := by
+  induction c with
+  | ret b => intro L₁ L₂ _; simp [run, bad, PMF.pure_map]
   | call d k ih =>
-      cases q with
-      | zero => exact hc.elim
-      | succ n =>
-          have hstep : ∀ (G : T → ℝ≥0∞),
-              (∀ t, d ∉ P t → hit (P t) (call d k) L true = G t) →
-              ∑' t, m t * G t ≤ n * δ →
-              ∑' t, m t * hit (P t) (call d k) L true ≤ ((n + 1 : Nat) : ℝ≥0∞) * δ := by
-            intro G hG hsum
-            calc ∑' t, m t * hit (P t) (call d k) L true
-                ≤ ∑' t, ({t | d ∈ P t}.indicator m t + m t * G t) := by
-                  refine ENNReal.tsum_le_tsum fun t => ?_
-                  by_cases hd : d ∈ P t
-                  · rw [hit_call_mem hd, Set.indicator_of_mem (by exact hd)]
-                    simp
-                  · rw [hG t hd, Set.indicator_of_notMem (by exact hd), zero_add]
-              _ = ∑' t, {t | d ∈ P t}.indicator m t + ∑' t, m t * G t := ENNReal.tsum_add
-              _ ≤ δ + n * δ := add_le_add (hδ d) hsum
-              _ = ((n + 1 : Nat) : ℝ≥0∞) * δ := by push_cast; ring
-          cases hlk : L.lookup d with
-          | some r =>
-              exact hstep (fun t => hit (P t) (k r) L true)
-                (fun t hd => by rw [hit_call_some hd k hlk]) (ih r (hc r) L)
-          | none =>
-              refine hstep (fun t => ∑' r, uniformAnswer σ.Range r *
-                  hit (P t) (k r) (L.append d r) true)
-                (fun t hd => by rw [hit_call_none hd k hlk, PMF.bind_apply]) ?_
-              calc ∑' t, m t * ∑' r, uniformAnswer σ.Range r * hit (P t) (k r) (L.append d r) true
-                  = ∑' r, uniformAnswer σ.Range r *
-                      ∑' t, m t * hit (P t) (k r) (L.append d r) true := by
-                    simp_rw [← ENNReal.tsum_mul_left]
-                    rw [ENNReal.tsum_comm]
-                    exact tsum_congr fun r => tsum_congr fun t => by ring
-                _ ≤ ∑' r, uniformAnswer σ.Range r * (n * δ) :=
-                    ENNReal.tsum_le_tsum fun r => by gcongr; exact ih r (hc r) _
-                _ = n * δ := by rw [ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
+    intro L₁ L₂ hL
+    by_cases hd : d ∈ X
+    · simp only [bad, hd, if_true]
+      exact (PMF.coe_le_one _ _).trans le_add_self
+    rw [bad_call_not_mem hd]
+    have hl := hL d hd
+    rw [run, run, hl]
+    cases hl2 : L₂.lookup d with
+    | some r => exact ih r L₁ L₂ hL
+    | none =>
+      simp only [PMF.map_bind, PMF.bind_apply]
+      rw [← ENNReal.tsum_add]
+      refine ENNReal.tsum_le_tsum fun r => ?_
+      rw [← mul_add]
+      gcongr
+      refine ih r _ _ fun x hx => ?_
+      simp only [QueryLog.append, lookup_cons]
+      split_ifs
+      · rfl
+      · exact hL x hx
 
-/-- **Guessing** (conditional form, for programs that see part of the secret).
-The program and its starting log may depend on the secret through a public
-`view`; it is enough that, conditioned on each value of the view, every fixed
-point is secret with probability `≤ δ`:
-`Pr[view = v ∧ x ∈ P] ≤ δ · Pr[view = v]`. (For salted leaves: the view is the
-opened salts and the observer's input, the secret points are the hidden
-leaves' inputs.) -/
-theorem hit_guess_view {T V : Type} (ν : PMF T) (view : T → V) (P : T → Set σ.Domain)
-    (c : V → AdaptiveComp σ α) (L : V → QueryLog σ) {q : Nat} (hc : ∀ v, Within q (c v))
-    {δ : ℝ≥0∞}
-    (hδ : ∀ v x, ν.toOuterMeasure {t | view t = v ∧ x ∈ P t}
-      ≤ δ * ν.toOuterMeasure {t | view t = v}) :
-    (ν.bind fun t => hit (P t) (c (view t)) (L (view t))) true ≤ q * δ := by
-  classical
-  rw [PMF.bind_apply]
-  have split : ∀ t, ν t * hit (P t) (c (view t)) (L (view t)) true
-      = ∑' v, {t | view t = v}.indicator ν t * hit (P t) (c v) (L v) true := by
-    intro t
-    rw [tsum_eq_single (view t)]
-    · rw [Set.indicator_of_mem (by simp)]
-    · intro v hv
-      rw [Set.indicator_of_notMem (by simpa using Ne.symm hv), zero_mul]
-  simp_rw [split]
-  rw [ENNReal.tsum_comm]
-  calc ∑' v, ∑' t, {t | view t = v}.indicator ν t * hit (P t) (c v) (L v) true
-      ≤ ∑' v, q * (δ * ν.toOuterMeasure {t | view t = v}) := by
-        refine ENNReal.tsum_le_tsum fun v => hit_guess_weighted _ P (fun x => ?_) (hc v) (L v)
-        rw [Set.indicator_indicator, ← PMF.toOuterMeasure_apply]
-        refine le_trans (le_of_eq ?_) (hδ v x)
-        congr 1; ext t; simp [and_comm]
-    _ = q * δ * ∑' v, ν.toOuterMeasure {t | view t = v} := by
-        rw [← ENNReal.tsum_mul_left]; exact tsum_congr fun v => by ring
-    _ = q * δ := by
-        have : ∑' v, ν.toOuterMeasure {t | view t = v} = 1 := by
-          rw [← (ν.map view).tsum_coe]
-          exact tsum_congr fun v => (map_apply_eq ν view v).symm
-        rw [this, mul_one]
+theorem bad_le_one (X : Set σ.Domain) (c : AdaptiveComp σ α) : ∀ L : QueryLog σ, bad X c L ≤ 1 := by
+  induction c with
+  | ret b => intro L; simp [bad]
+  | call d k ih =>
+    intro L
+    by_cases hd : d ∈ X
+    · simp [bad, hd]
+    · rw [bad_call_not_mem hd]
+      split
+      · exact ih _ _
+      · calc ∑' r, uniformAnswer σ.Range r * bad X (k r) _ ≤ ∑' r, uniformAnswer σ.Range r * 1 :=
+              ENNReal.tsum_le_tsum fun r => by gcongr; exact ih _ _
+          _ = 1 := by simp only [mul_one]; exact (uniformAnswer σ.Range).tsum_coe
 
-/-- **Guessing `k` points** (conditional form): the secret set is
-`{pts i t | i : ι}`; if each point `pts i t` equals a fixed `x` with conditional
-probability `≤ ε`, a `≤ q`-call program queries one of them with probability
-`≤ q·(|ι|·ε)`, e.g. `q·k/2^s` for `k` hidden leaves with uniform `s`-bit
-salts. -/
-theorem hit_guess_points {T V ι : Type} [Fintype ι] (ν : PMF T) (view : T → V)
-    (pts : ι → T → σ.Domain) (c : V → AdaptiveComp σ α) (L : V → QueryLog σ) {q : Nat}
-    (hc : ∀ v, Within q (c v)) {ε : ℝ≥0∞}
-    (hε : ∀ v i x, ν.toOuterMeasure {t | view t = v ∧ pts i t = x}
-      ≤ ε * ν.toOuterMeasure {t | view t = v}) :
-    (ν.bind fun t => hit {x | ∃ i, pts i t = x} (c (view t)) (L (view t))) true
-      ≤ q * (Fintype.card ι * ε) := by
-  refine hit_guess_view ν view _ c L hc fun v x => ?_
-  calc ν.toOuterMeasure {t | view t = v ∧ x ∈ {x | ∃ i, pts i t = x}}
-      = ν.toOuterMeasure (⋃ i, {t | view t = v ∧ pts i t = x}) := by
-        congr 1; ext t; simp
-    _ ≤ ∑ i, ν.toOuterMeasure {t | view t = v ∧ pts i t = x} :=
-        measure_iUnion_fintype_le _ _
-    _ ≤ ∑ _i : ι, ε * ν.toOuterMeasure {t | view t = v} := Finset.sum_le_sum fun i _ => hε v i x
-    _ = Fintype.card ι * ε * ν.toOuterMeasure {t | view t = v} := by
-        rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_assoc]
-
-/-- **Symmetric coordinates are uniform.** If for all values `a, a'` some
-`ν`-preserving permutation of the secrets maps the fibre `g = a` onto `g = a'`
-while preserving an event `W`, then `Pr[W ∧ g = a] = Pr[W]/|A|`. -/
-theorem prob_fiber_inter {T A : Type} [Fintype A] (ν : PMF T) (g : T → A) (W : Set T)
-    (hsym : ∀ a a', ∃ e : T ≃ T, (∀ t, ν (e t) = ν t) ∧ (∀ t, e t ∈ W ↔ t ∈ W) ∧
-      ∀ t, g (e t) = a' ↔ g t = a) (a : A) :
-    ν.toOuterMeasure (W ∩ {t | g t = a}) = (Fintype.card A : ℝ≥0∞)⁻¹ * ν.toOuterMeasure W := by
-  classical
-  have heq : ∀ a', ν.toOuterMeasure (W ∩ {t | g t = a'}) = ν.toOuterMeasure (W ∩ {t | g t = a}) := by
-    intro a'
-    obtain ⟨e, hν, hW, hg⟩ := hsym a a'
-    rw [PMF.toOuterMeasure_apply, PMF.toOuterMeasure_apply, ← e.tsum_eq]
-    refine tsum_congr fun t => ?_
-    by_cases ht : t ∈ W ∩ {t | g t = a}
-    · rw [Set.indicator_of_mem ht, Set.indicator_of_mem (by exact ⟨(hW t).2 ht.1, (hg t).2 ht.2⟩),
-        hν]
-    · rw [Set.indicator_of_notMem ht, Set.indicator_of_notMem]
-      rintro ⟨h1, h2⟩
-      exact ht ⟨(hW t).1 h1, (hg t).1 h2⟩
-  have hsum : ∑ a', ν.toOuterMeasure (W ∩ {t | g t = a'}) = ν.toOuterMeasure W := by
-    simp_rw [PMF.toOuterMeasure_apply]
-    rw [← tsum_fintype (L := SummationFilter.unconditional A), ENNReal.tsum_comm]
-    refine tsum_congr fun t => ?_
-    rw [tsum_eq_single (g t)]
-    · by_cases ht : t ∈ W
-      · rw [Set.indicator_of_mem (by exact ⟨ht, rfl⟩), Set.indicator_of_mem ht]
-      · rw [Set.indicator_of_notMem (by exact fun h => ht h.1), Set.indicator_of_notMem ht]
-    · intro a' ha'
-      rw [Set.indicator_of_notMem (by exact fun h => ha' h.2.symm)]
-  simp_rw [heq, Finset.sum_const, Finset.card_univ, nsmul_eq_mul] at hsum
-  have hA : (Fintype.card A : ℝ≥0∞) ≠ 0 := by
-    have : Nonempty A := ⟨a⟩
-    simp [Fintype.card_ne_zero]
-  rw [← hsum, ← mul_assoc, ENNReal.inv_mul_cancel hA (ENNReal.natCast_ne_top _), one_mul]
-
-/-- **A uniform vector's coordinate is uniform, conditionally on the other
-coordinates.** For `ν` uniform on `Vector A n` (all points equally likely, as
-`huniform` in the hiding statements), and an event `W` that does not look at
-coordinate `i`, `Pr[W ∧ t[i] = a] = Pr[W]/|A|`. -/
-theorem vector_coord_prob {A : Type} [Fintype A] [DecidableEq A] {n : Nat} (ν : PMF (Vector A n))
-    (hν : ∀ a b, ν a = ν b) (i : Fin n) (W : Set (Vector A n))
-    (hW : ∀ t b, t.set i.1 b i.2 ∈ W ↔ t ∈ W) (a : A) :
-    ν.toOuterMeasure (W ∩ {t | t[i] = a}) = (Fintype.card A : ℝ≥0∞)⁻¹ * ν.toOuterMeasure W := by
-  refine prob_fiber_inter ν (fun t => t[i]) W (fun a a' => ?_) a
-  let f : Vector A n → Vector A n := fun t => t.set i.1 (Equiv.swap a a' t[i]) i.2
-  have hf : ∀ t, f (f t) = t := by
-    intro t
-    apply Vector.ext
-    intro j hj
-    simp only [f, Vector.getElem_set]
+theorem bad_union (X Y : Set σ.Domain) (c : AdaptiveComp σ α) :
+    ∀ L : QueryLog σ, bad (X ∪ Y) c L ≤ bad X c L + bad Y c L := by
+  induction c with
+  | ret b => intro L; simp [bad]
+  | call d k ih =>
+    intro L
+    by_cases hx : d ∈ X
+    · rw [show bad X (.call d k) L = 1 by simp [bad, hx]]
+      exact (bad_le_one _ _ _).trans le_self_add
+    by_cases hy : d ∈ Y
+    · rw [show bad Y (.call d k) L = 1 by simp [bad, hy]]
+      exact (bad_le_one _ _ _).trans le_add_self
+    have hxy : d ∉ X ∪ Y := fun h => h.elim hx hy
+    rw [bad_call_not_mem hx, bad_call_not_mem hy, bad_call_not_mem hxy]
     split
-    · subst_vars; simp
-    · rfl
-  refine ⟨⟨f, f, hf, hf⟩, fun t => hν _ _, fun t => hW t _, fun t => ?_⟩
-  change (t.set i.1 (Equiv.swap a a' t[i]) i.2)[i] = a' ↔ t[i] = a
-  simp [Equiv.swap_apply_eq_iff]
+    · exact ih _ _
+    · rw [← ENNReal.tsum_add]
+      exact ENNReal.tsum_le_tsum fun r => by rw [← mul_add]; gcongr; exact ih _ _
 
-/-- **Guessing salted points.** Secrets are uniform vectors of salts; the
-`j`-th hidden point is `enc j (t[pos j])` for injective encodings (e.g.
-`x ↦ sep ‖ x ‖ symbol`) at any positions `pos j`; the program
-depends on the salts only through a `view` that ignores the hidden positions.
-Then it queries a hidden point with probability `≤ q·(k/|A|)`. -/
-theorem hit_guess_salted {A V ι : Type} [Fintype A] [DecidableEq A] [Fintype ι] {n : Nat}
-    (ν : PMF (Vector A n)) (hν : ∀ a b, ν a = ν b) (view : Vector A n → V)
-    (pos : ι → Fin n) (enc : ι → A → σ.Domain) (henc : ∀ j, Function.Injective (enc j))
-    (hview : ∀ j t b, view (t.set (pos j).1 b (pos j).2) = view t)
-    (c : V → AdaptiveComp σ α) (L : V → QueryLog σ) {q : Nat} (hc : ∀ v, Within q (c v)) :
-    (ν.bind fun t => hit {x | ∃ j, enc j (t[pos j]) = x} (c (view t)) (L (view t))) true
-      ≤ q * (Fintype.card ι * (Fintype.card A : ℝ≥0∞)⁻¹) := by
-  refine hit_guess_points ν view (fun j t => enc j (t[pos j])) c L hc fun v j x => ?_
-  by_cases hx : ∃ a, enc j a = x
-  · obtain ⟨a, rfl⟩ := hx
-    have hset : {t : Vector A n | view t = v ∧ enc j t[pos j] = enc j a}
-        = {t | view t = v} ∩ {t | t[pos j] = a} := by
-      ext t; simp [(henc j).eq_iff]
-    rw [hset, vector_coord_prob ν hν (pos j) _ (fun t b => by simp [hview]) a]
-  · have hset : {t : Vector A n | view t = v ∧ enc j t[pos j] = x} = ∅ := by
-      ext t; simp only [Set.mem_empty_iff_false, iff_false]
-      exact fun h => hx ⟨_, h.2⟩
-    rw [hset, measure_empty]
-    exact zero_le
+theorem bad_empty (c : AdaptiveComp σ α) : ∀ L : QueryLog σ, bad ∅ c L = 0 := by
+  induction c with
+  | ret b => intro L; simp [bad]
+  | call d k ih =>
+    intro L
+    rw [bad_call_not_mem (Set.notMem_empty d)]
+    split
+    · exact ih _ _
+    · simp [ih]
 
-end Guessing
+/-- Union bound over a list of points. -/
+theorem bad_list {β : Type} (f : β → σ.Domain) (c : AdaptiveComp σ α) (L : QueryLog σ) :
+    ∀ ts : List β, bad {x | ∃ t ∈ ts, x = f t} c L ≤ (ts.map fun t => bad {f t} c L).sum
+  | [] => by simp [bad_empty]
+  | t :: ts => by
+    have hs : {x | ∃ t' ∈ t :: ts, x = f t'} = {f t} ∪ {x | ∃ t' ∈ ts, x = f t'} := by
+      ext x; simp
+    rw [hs, List.map_cons, List.sum_cons]
+    exact (bad_union _ _ c L).trans (add_le_add le_rfl (bad_list f c L ts))
 
-end ArkMc.Oracle
+/-- **Guessing.** A program of at most `q` calls queries `f y`, for `y` uniform
+and `f` injective, with probability at most `q/|Y|`. -/
+theorem tsum_bad_guess {Y : Type} [Fintype Y] [Nonempty Y] (f : Y → σ.Domain)
+    (hf : Function.Injective f) :
+    ∀ (c : AdaptiveComp σ α) (q : Nat), Within q c → ∀ L : QueryLog σ,
+      ∑' y, uniformAnswer Y y * bad {f y} c L ≤ q * (Fintype.card Y : ℝ≥0∞)⁻¹ := by
+  intro c
+  induction c with
+  | ret b => intro q _ L; simp [bad]
+  | call d k ih =>
+    intro q hq L
+    cases q with
+    | zero => exact absurd hq (by simp [Within])
+    | succ q =>
+    have hw : ∀ r, Within q (k r) := hq
+    set B : Y → ℝ≥0∞ := fun y => match L.lookup d with
+      | some r => bad {f y} (k r) L
+      | none => ∑' r, uniformAnswer σ.Range r * bad {f y} (k r) (L.append d r) with hB
+    have hpt : ∀ y, bad {f y} (.call d k) L ≤ (if d = f y then 1 else 0) + B y := by
+      intro y
+      by_cases h : d = f y
+      · rw [if_pos h, show bad {f y} (.call d k) L = 1 by simp [bad, h]]
+        exact le_self_add
+      · rw [if_neg h, zero_add, bad_call_not_mem (by simpa using h)]
+    have h1 : ∑' y, uniformAnswer Y y * (if d = f y then (1 : ℝ≥0∞) else 0) ≤
+        (Fintype.card Y : ℝ≥0∞)⁻¹ := by
+      by_cases hex : ∃ y₀, d = f y₀
+      · obtain ⟨y₀, hy₀⟩ := hex
+        rw [tsum_eq_single y₀]
+        · simp [hy₀]
+        · intro y hy
+          rw [if_neg (fun e => hy (hf (e.symm.trans hy₀)))]
+          simp
+      · simp only [not_exists] at hex
+        simp [hex]
+    have h2 : ∑' y, uniformAnswer Y y * B y ≤ q * (Fintype.card Y : ℝ≥0∞)⁻¹ := by
+      rw [hB]
+      split
+      · exact ih _ q (hw _) L
+      · simp_rw [← ENNReal.tsum_mul_left]
+        rw [ENNReal.tsum_comm]
+        calc ∑' r, ∑' y, uniformAnswer Y y * (uniformAnswer σ.Range r * bad {f y} (k r) (L.append d r))
+            = ∑' r, uniformAnswer σ.Range r * ∑' y, uniformAnswer Y y * bad {f y} (k r) (L.append d r) := by
+              congr 1; funext r; rw [← ENNReal.tsum_mul_left]; congr 1; funext y; ring
+          _ ≤ ∑' r, uniformAnswer σ.Range r * (q * (Fintype.card Y : ℝ≥0∞)⁻¹) :=
+              ENNReal.tsum_le_tsum fun r => by gcongr; exact ih r q (hw r) _
+          _ = q * (Fintype.card Y : ℝ≥0∞)⁻¹ := by
+              rw [ENNReal.tsum_mul_right, (uniformAnswer σ.Range).tsum_coe, one_mul]
+    calc ∑' y, uniformAnswer Y y * bad {f y} (.call d k) L
+        ≤ ∑' y, (uniformAnswer Y y * (if d = f y then 1 else 0) + uniformAnswer Y y * B y) :=
+          ENNReal.tsum_le_tsum fun y => by rw [← mul_add]; gcongr; exact hpt y
+      _ = ∑' y, uniformAnswer Y y * (if d = f y then 1 else 0) + ∑' y, uniformAnswer Y y * B y :=
+          ENNReal.tsum_add
+      _ ≤ (Fintype.card Y : ℝ≥0∞)⁻¹ + q * (Fintype.card Y : ℝ≥0∞)⁻¹ := add_le_add h1 h2
+      _ = ((q + 1 : Nat) : ℝ≥0∞) * (Fintype.card Y : ℝ≥0∞)⁻¹ := by push_cast; ring
+
+end Bad
+
+end LazyOracle

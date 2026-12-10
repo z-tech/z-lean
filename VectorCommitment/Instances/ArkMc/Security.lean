@@ -1,6 +1,7 @@
 import VectorCommitment.Instances.ArkMc.BasedContract
 import VectorCommitment.Instances.ArkMc.Encoding
 import VectorCommitment.Instances.ArkMc.Placement
+import VectorCommitment.Properties.Probability.LazyOracle
 
 /-! # The book's security statements for ark-mc
 
@@ -16,7 +17,7 @@ into the hashed bytes by an injective fixed-width encoding, as in
 -/
 namespace ArkMc
 
-open VCContract VectorCommitment
+open VCContract VectorCommitment LazyOracle
 open scoped ENNReal
 
 /-! ## Binding of an honest commitment (deterministic core) -/
@@ -84,20 +85,12 @@ verifier fixes its verdict under every oracle but not which points it queries,
 and the proof reads the hashed inputs from the query log; whether the bound
 holds for every faithful verifier is open. -/
 
-
 /-- The largest arity. -/
 def RomConfig.maxArity (r : RomConfig κ) : Nat := r.arities.foldr max 0
 
 /-! Extractability is proved in `Extract.lean` (`extractable_rom_canonical`,
 with this bound, and `extractable_rom_canonical_tight`), for the canonical
 verifier, for the reason given for binding above. -/
-
-theorem bind_assoc' {σ : OracleSpec} {α β γ : Type} (c : AdaptiveComp σ α)
-    (f : α → AdaptiveComp σ β) (g : β → AdaptiveComp σ γ) :
-    (c.bind f).bind g = c.bind (fun x => (f x).bind g) := by
-  induction c with
-  | ret a => rfl
-  | call d k ih => simp only [AdaptiveComp.bind, ih]
 
 /-- **Multi-extractability** (book, Lemmas "MT is multi-extractable" and
 "… across configurations"), for two instances (the inductive step of the

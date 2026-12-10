@@ -160,5 +160,6 @@ Notes on statements that differ from a first reading of the book:
    hand the observer a programmed log; it is proved with the book's error and
    with the sharper `n·q/2^s`.
 
-`Oracle.lean` is a general library on the lazy random oracle used above:
-identical-until-bad and guessing hidden salts.
+`Properties/Probability/LazyOracle/` is a general library on the lazy random
+oracle used above: identical-until-bad, guessing hidden salts, eager sampling,
+answering from a log, and the binding and extraction games from log events.

@@ -1,4 +1,5 @@
 import VectorCommitment.Instances.ArkMc.Security
+import VectorCommitment.Properties.Probability.LazyOracle
 
 /-! # `privacy_rom'` needs `hcoins`
 
@@ -25,7 +26,7 @@ The claimed error is `n·q/2^s + V·q/2^κ = 1/4`, but privacy would give
 
 namespace ArkMc.CoinsCounter
 
-open AdaptiveComp VCContract VectorCommitment VectorCommitment.Probability
+open AdaptiveComp VCContract VectorCommitment VectorCommitment.Probability LazyOracle
 open scoped ENNReal
 
 /-! ## The instance -/
@@ -391,7 +392,7 @@ end ArkMc.CoinsCounter
 
 namespace ArkMc
 
-open VCContract VectorCommitment VectorCommitment.Probability
+open VCContract VectorCommitment VectorCommitment.Probability LazyOracle
 open scoped ENNReal
 
 /-- **`privacy_rom'` without `hcoins` is false**: its statement with the

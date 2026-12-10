@@ -1,5 +1,6 @@
 import VectorCommitment.Instances.ArkMc.BindingRom
 import VectorCommitment.Instances.ArkMc.Security
+import VectorCommitment.Properties.Probability.LazyOracle
 
 /-! # Salted trees in the random oracle model: the canonical verifier and binding
 
@@ -13,7 +14,7 @@ then `log_colliding_paths` applies. Either way the log has a collision.
 -/
 namespace ArkMc
 
-open VCContract VectorCommitment VectorCommitment.Probability
+open VCContract VectorCommitment VectorCommitment.Probability LazyOracle
 open scoped ENNReal
 
 variable {κ m s : Nat}
