@@ -251,10 +251,7 @@ theorem lookup_eq_none_of {L : QueryLog σ} {x : σ.Domain} (h : ∀ e ∈ L, e.
 
 theorem lookup_append_none {A B : QueryLog σ} {x : σ.Domain} (h : B.lookup x = none) :
     QueryLog.lookup (A ++ B) x = A.lookup x := by
-  simp only [QueryLog.lookup, List.find?_append] at h ⊢
-  cases hA : List.find? (fun p => decide (p.1 = x)) A with
-  | some e => simp
-  | none => simpa using h
+  rw [lookup_append_log, h, Option.or_none]
 
 theorem entries_congr (inp₁ inp₂ : (V → σ.Range) → V → σ.Domain) (ts : List V) (a b : V → σ.Range)
     (h : ∀ t ∈ ts, inp₁ a t = inp₂ b t ∧ a t = b t) : entries inp₁ ts a = entries inp₂ ts b := by
