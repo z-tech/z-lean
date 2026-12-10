@@ -142,7 +142,8 @@ Notes on statements that differ from a first reading of the book:
    query set must be nonempty (the adapter accepts the empty batch without a
    proof).
 3. **Hiding hypotheses.** Both are necessary, and both counterexamples are
-   proved. `hcoins` (the prover model's coins do not depend on the oracle):
+   proved. `hcoins : pm.ObliviousCoins` (`Contract/Model.lean`; the prover
+   model's coins do not depend on the oracle):
    without it a faithful model can switch to public salts away from the
    reference oracle (`privacy_rom_without_hcoins_false`, `Counterexamples/CoinsCounter.lean`;
    one symbol, 2-bit salts, an observer with one query separates two messages

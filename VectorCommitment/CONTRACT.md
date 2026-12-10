@@ -29,6 +29,9 @@ binding need only a collision-resistant hash.
 - **Extraction and hiding.** Neither can follow from collision resistance.
 - **Equivocation.** False if the simulator cannot program the oracle; this is
   proved for ark-mc (`Equiv.equivocation_rom_false`).
+- **Hiding and equivocation** also rely on `ProverModel.ObliviousCoins`
+  (`Contract/Model.lean`): the prover's coins do not depend on the oracle,
+  without which hiding is false (`privacy_rom_without_hcoins_false`).
 
 ## Checking that a scheme implements the contract
 
