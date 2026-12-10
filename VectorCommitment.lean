@@ -8,3 +8,4 @@ import VectorCommitment.Profiles.AdversaryQueries
 import VectorCommitment.Profiles.TwoStagePrivacy
 import VectorCommitment.Profiles.Resources
 import VectorCommitment.Instances.SeparatedForestSizes
+import VectorCommitment.Instances.ArkMc
