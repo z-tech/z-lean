@@ -60,6 +60,37 @@ jobs:
           print("Clean: no proof-term `sorry`, no user-declared `axiom` in LinearCodes/, "
                 "Upstream/, SumcheckProtocol/, InteractiveProtocol/, or IOPKnowledge/.")
           PY
+      - name: VectorCommitment contract and instances have no sorry, axiom or native_decide
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          BLOCK = re.compile(r"/-.*?-/", re.DOTALL)
+          LINE  = re.compile(r"--[^\n]*")
+          BAD = {
+              "sorry": re.compile(r"(?<![A-Za-z0-9_])sorry(?![A-Za-z0-9_])"),
+              "axiom": re.compile(r"^\s*axiom\s+[A-Za-z_]", re.MULTILINE),
+              "native_decide": re.compile(r"(?<![A-Za-z0-9_])native_decide(?![A-Za-z0-9_])"),
+          }
+          vc = pathlib.Path("VectorCommitment")
+          files = [vc / "Contract.lean"]
+          for sub in ("Contract", "Instances"):
+              files += sorted((vc / sub).rglob("*.lean"))
+          offenders = []
+          for path in files:
+              if not path.exists():
+                  continue
+              code = LINE.sub("", BLOCK.sub("", path.read_text(encoding="utf-8")))
+              offenders += [f"{path}: {name}" for name, rx in BAD.items() if rx.search(code)]
+          total = sum(len(p.read_text(encoding="utf-8").splitlines()) for p in vc.rglob("*.lean"))
+          print(f"VectorCommitment: {total} lines of Lean")
+          if offenders:
+              print("::error::Forbidden token in the vector commitment contract or its instances:")
+              for o in offenders:
+                  print(f"  - {o}")
+              sys.exit(1)
+          print("Clean: no sorry, axiom or native_decide in VectorCommitment/Contract* or Instances/.")
+          PY
       - uses: leanprover/lean-action@v1
       - name: Stage layer, its example clients, axiom audit and dead-code gate
         run: |
