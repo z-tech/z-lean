@@ -290,20 +290,6 @@ theorem bad_le_one (X : Set σ.Domain) (c : AdaptiveComp σ α) : ∀ L : QueryL
               ENNReal.tsum_le_tsum fun r => by gcongr; exact ih _ _
           _ = 1 := by simp only [mul_one]; exact (uniformAnswer σ.Range).tsum_coe
 
-theorem bad_mono {X Y : Set σ.Domain} (h : X ⊆ Y) (c : AdaptiveComp σ α) :
-    ∀ L : QueryLog σ, bad X c L ≤ bad Y c L := by
-  induction c with
-  | ret b => intro L; simp [bad]
-  | call d k ih =>
-    intro L
-    by_cases hy : d ∈ Y
-    · rw [show bad Y (.call d k) L = 1 by simp [bad, hy]]
-      exact bad_le_one X _ L
-    · rw [bad_call_not_mem hy, bad_call_not_mem (fun hx => hy (h hx))]
-      split
-      · exact ih _ _
-      · exact ENNReal.tsum_le_tsum fun r => by gcongr; exact ih _ _
-
 theorem bad_union (X Y : Set σ.Domain) (c : AdaptiveComp σ α) :
     ∀ L : QueryLog σ, bad (X ∪ Y) c L ≤ bad X c L + bad Y c L := by
   induction c with
@@ -992,10 +978,6 @@ def openT (qs : List Nat) : List (List Tm) × List (Bool × Tm) :=
 def capT (qs : List Nat) : List Tm := (openT r n qs).2.map Prod.snd
 def pfT (qs : List Nat) : List (List Tm) := (openT r n qs).1
 
-theorem symCfg_plan : (symCfg r).plan ((symCfg r).carry n) =
-    (planP r n).map fun e => (e.1, symLevel e.2.1, e.2.2) :=
-  plan_eq (symCfg r) symLevel r.arities rfl (r.carry n)
-
 theorem at_plan (H : List UInt8 → Digest κ) : (r.at H).plan ((r.at H).carry n) =
     (planP r n).map fun e => (e.1, romLevel r.enc r.width H e.2.1, e.2.2) :=
   plan_eq (r.at H) (romLevel r.enc r.width H) r.arities rfl (r.carry n)
@@ -1483,9 +1465,6 @@ theorem ex_list_sum {α β : Type} (p : PMF α) (l : List β) (F : β → α →
   induction l with
   | nil => simp [ex]
   | cons t l ih => simp only [List.map_cons, List.sum_cons, ex_add, ih]
-
-theorem bind_apply_eq_ex {α β : Type} (p : PMF α) (f : α → PMF β) (y : β) :
-    (p.bind f) y = ex p (fun x => f x y) := PMF.bind_apply p f y
 
 /-- Resampling one sampled answer leaves the sample distribution unchanged. -/
 theorem ex_sdist_update (F : (V → σ.Range) → ℝ≥0∞) :

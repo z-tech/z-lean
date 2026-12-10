@@ -1322,14 +1322,6 @@ theorem extract_opening (r : RomConfig κ) (n : Nat) (L : QueryLog (byteOracle �
     exact this
   · simp [pure] at h
 
-theorem extract_eq_layers (r : RomConfig κ) (n : Nat) (L : DLog κ) (cap : List (Digest κ)) :
-    (r.extractLayers n L (r.shape (r.carry n)) n (cap.map some)).head? =
-      some (r.extractUp n L (r.shape (r.carry n)) n (cap.map some)) := by
-  cases h : r.shape (r.carry n) with
-  | nil => rfl
-  | cons e rest => obtain ⟨j, a, b⟩ := e; rfl
-
-
 /-! ### The proof is not `openProof` of the extracted message under every consistent oracle
 
 A counterexample: depth 2, arities `[2, 2]`, `n = 4`, one cap entry, `κ = 2`.
