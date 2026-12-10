@@ -64,6 +64,4 @@ A concrete hash needs its own argument that it behaves as the assumed oracle.
 |---|---|
 | ark-mc, unsalted trees | `ArkMc.arkMc_implements_non_hiding`: `NonHiding`, every valid configuration |
 | ark-mc, salted trees | `ArkMc.arkMc_implements_hiding`: `Hiding`, every valid configuration, assuming the prover's salts do not depend on the oracle and fewer than 2^64 symbols and 2^16 levels; both assumptions are shown necessary. Details in [ARK_MC.md](ARK_MC.md) |
-| One-level direct tree, [Examples/DraftDirect.lean](Examples/DraftDirect.lean) | Completeness. A constant hash breaks binding (`constantHash_break`); a one-byte transparent profile is complete and binding with error 0 ([DraftDirectBinding.lean](Examples/DraftDirectBinding.lean)) |
-| Salted leaves over a direct tree, [Instances/DraftBased.lean](Instances/DraftBased.lean) | Completeness for every salt vector, from completeness of the direct tree (`MerkleDraft.Based.complete_of_direct`) |
 | Zook forest, [Instances/SeparatedForestContract.lean](Instances/SeparatedForestContract.lean) | Completeness reduced to an explicit statement (`hidingComplete_iff`), not proved. Binding, extraction, hiding and equivocation open |

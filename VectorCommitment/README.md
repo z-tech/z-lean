@@ -27,9 +27,9 @@ import VectorCommitment
 | [`Src/`](Src/) | The `VectorCommitment` and `HidingVectorCommitment` classes, and the Merkle tree: shapes (perfect binary, k-ary, arbitrary length), capped trees, separated forests. Everything here is computable |
 | [`Src/Security/`](Src/Security/) | The abstract security class `HasPositionBinding`, which Kilian's theorem binds on |
 | [`Contract.lean`](Contract.lean), [`Contract/`](Contract/) | `VCContract`: the contract, `NonHiding` (completeness, position binding, extractability) and `Hiding` (adds hiding and equivocation). See [`CONTRACT.md`](CONTRACT.md) |
-| [`Instances/`](Instances/) | The Merkle commitment draft's based construction and the separated forest as contract instances |
+| [`Instances/`](Instances/) | The separated forest as a contract instance |
 | [`Properties/`](Properties/) | Theorems about the Merkle tree, and the random-oracle model |
-| [`Examples/`](Examples/), [`Tests/`](Tests/) | Small instances, and `native_decide` round-trip tests with golden values |
+| [`Tests/`](Tests/) | `native_decide` round-trip tests with golden values |
 
 ## Status
 
@@ -41,9 +41,6 @@ What is proved and builds:
   injective leaf and node hashes. `mt_root_hiding` is a structural statement about the root.
 - **Random-oracle collision bound.** `coupling_trace_le_collisionBound` bounds collisions among
   the distinct oracle inputs of an adaptive computation.
-- **Contract instances.** The draft's based construction is complete whenever its direct
-  instance is (`complete_of_direct`). `Examples/DraftDirect` is complete, and
-  `Examples/DraftDirectBinding` is a one-byte example with zero binding error.
 
 What is not proved:
 
