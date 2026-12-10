@@ -584,15 +584,6 @@ theorem presample_append_list : ∀ (ds₁ ds₂ : List σ.Domain) (L : QueryLog
     intro ds₂ L
     simp only [List.cons_append, presample, PMF.bind_bind, ih]
 
-theorem bind_congr_support {γ : Type} (p : PMF γ) (f g : γ → PMF β)
-    (h : ∀ x ∈ p.support, f x = g x) : p.bind f = p.bind g := by
-  ext b
-  simp only [PMF.bind_apply]
-  refine tsum_congr fun x => ?_
-  by_cases hx : x ∈ p.support
-  · rw [h x hx]
-  · rw [PMF.mem_support_iff, not_not] at hx; simp [hx]
-
 theorem simulateQFrom_lookupInv (c : AdaptiveComp σ α) :
     LookupInv fun L => AdaptiveComp.simulateQFrom c L :=
   fun L₁ L₂ h => run_congr c L₁ L₂ h
@@ -645,7 +636,7 @@ theorem eraseL_congr (U : Set σ.Domain) {L₁ L₂ : QueryLog σ} (h : L₁.loo
 
 theorem presample_bind_const (ds : List σ.Domain) (L : QueryLog σ) (K : QueryLog σ → PMF β)
     (h : ∀ T ∈ (presample ds L).support, K T = K L) : (presample ds L).bind K = K L := by
-  rw [bind_congr_support _ K (fun _ => K L) h, PMF.bind_const]
+  rw [Privacy.bind_congr_support (f := K) (g := fun _ => K L) _ h, PMF.bind_const]
 
 theorem presample_simulateQFrom (c : AdaptiveComp σ α) (ds : List σ.Domain) (L : QueryLog σ)
     (hnd : ds.Nodup) (hL : ∀ d ∈ ds, L.lookup d = none) :
@@ -686,7 +677,7 @@ theorem presample_split_eq (D : List σ.Domain) (E : Set σ.Domain) {K K' : Quer
     (h : ∀ T₁ ∈ (presample (D.filter fun x => !decide (x ∈ E)) []).support,
       (presample (D.filter fun x => decide (x ∈ E)) T₁).bind K = K' T₁) :
     (presample D []).bind K = (presample (D.filter fun x => !decide (x ∈ E)) []).bind K' := by
-  rw [presample_split D E hK]; exact bind_congr_support _ _ _ h
+  rw [presample_split D E hK]; exact Privacy.bind_congr_support _ h
 
 theorem hit_congr (S : Set σ.Domain) (c : AdaptiveComp σ α) {L₁ L₂ : QueryLog σ}
     (h : L₁.lookup = L₂.lookup) : Oracle.hit S c L₁ = Oracle.hit S c L₂ := by
@@ -1253,11 +1244,11 @@ theorem eager {β γ : Type} (hp : AdaptiveComp σ β) (obs : β → AdaptiveCom
     · exact List.mem_append_right _ (List.mem_filter.mpr ⟨Finset.mem_toList.mpr hx, by simpa using h⟩)
   unfold AdaptiveComp.simulateQ AdaptiveComp.simulateQFrom
   rw [show (QueryLog.empty : QueryLog σ) = [] from rfl, presample_run X (D ++ Dx) [] hfull (fun _ _ => rfl), presample_append_list, PMF.bind_bind]
-  refine bind_congr_support _ _ _ fun T hT => ?_
+  refine Privacy.bind_congr_support _ fun T hT => ?_
   have hTD : ∀ x ∉ D, T.lookup x = none := fun x hx =>
     (presample_lookup_not_mem D [] T hT x hx).trans rfl
   rw [presample_run (obs (evalAt (tableFn T) hp)) Dx T hDx (fun d hd => hTD d (hdisj d hd))]
-  refine bind_congr_support _ _ _ fun T₂ hT₂ => ?_
+  refine Privacy.bind_congr_support _ fun T₂ hT₂ => ?_
   have hsome : ∀ x ∈ D ++ Dx, (T₂.lookup x).isSome := by
     intro x hx
     rcases List.mem_append.mp hx with h | h
@@ -1934,7 +1925,7 @@ theorem progEquivocation_tight (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H s
       exact simulateQFrom_lookupInv _ _ _ h
     · intro T₁ hT₁
       have hout := split_out (σ := byteOracle κ) D (E c) hT₁
-      rw [bind_congr_support _ _ (fun T => AdaptiveComp.simulateQFrom (obs (v c T₁)) T)
+      rw [Privacy.bind_congr_support (g := fun T => AdaptiveComp.simulateQFrom (obs (v c T₁)) T) _
         fun T hT => by
           show AdaptiveComp.simulateQFrom (obs (v c T)) T = _
           rw [hview c T T₁ (split_agree (σ := byteOracle κ) D (E c) hT)]]
