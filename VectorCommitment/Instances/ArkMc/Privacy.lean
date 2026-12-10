@@ -1345,12 +1345,6 @@ namespace ArkMc.Privacy
 open AdaptiveComp VCContract LazyOracle
 open scoped ENNReal
 
-theorem evalAt_bind' {σ : OracleSpec} {α β : Type} (H : σ.Domain → σ.Range) (c : AdaptiveComp σ α)
-    (f : α → AdaptiveComp σ β) : evalAt H (c.bind f) = evalAt H (f (evalAt H c)) := by
-  induction c with
-  | ret a => rfl
-  | call x k ih => exact ih (H x)
-
 /-- The vectors of length `n` are the functions on `Fin n`. -/
 def vecEquiv (Y : Type) (n : Nat) : (Fin n → Y) ≃ Vector Y n where
   toFun := Vector.ofFn
@@ -1461,7 +1455,7 @@ theorem privacy_rom' {m s : Nat} (r : RomConfig κ) (n : Nat) (saltBytes : List.
     show ex pm.honestCoins (fun c => simulateQ ((pm.honest msg c qs).bind observe) true) = _
     have hc : ∀ c : Vector (List.Vector Bool s) n, simulateQ ((pm.honest msg c qs).bind observe) =
         simulateQ ((realProg r n saltBytes fixed msgL qs' c.get).bind observe) := fun c =>
-      simulateQ_congr fun H => by rw [Privacy.evalAt_bind', Privacy.evalAt_bind', hfaith c H]
+      simulateQ_congr fun H => by rw [evalAt_bind', evalAt_bind', hfaith c H]
     refine (congrArg (ex pm.honestCoins) (funext fun c => by rw [hc c])).trans ?_
     refine ex_uniform_vector pm.honestCoins huniform
       (fun g => simulateQ ((realProg r n saltBytes fixed msgL qs' g).bind observe) true) |>.trans ?_

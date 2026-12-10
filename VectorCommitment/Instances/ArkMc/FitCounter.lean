@@ -36,10 +36,6 @@ def queryList : List σ.Domain → AdaptiveComp σ (List σ.Range)
   | [] => AdaptiveComp.ret []
   | d :: ds => AdaptiveComp.call d fun h => (queryList ds).bind fun hs => AdaptiveComp.ret (h :: hs)
 
-theorem evalAt_bind' {β γ : Type} (H : σ.Domain → σ.Range) (c : AdaptiveComp σ β)
-    (f : β → AdaptiveComp σ γ) : evalAt H (c.bind f) = evalAt H (f (evalAt H c)) :=
-  evalAt_bind H c f
-
 theorem evalAt_queryList (H : σ.Domain → σ.Range) :
     ∀ ds : List σ.Domain, evalAt H (queryList ds) = ds.map H
   | [] => rfl

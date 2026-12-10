@@ -395,7 +395,7 @@ noncomputable def vmEx : VerifierModel IEx (byteOracle 8) where
           claim.proof.1.length == (indices IEx claim.qs).length &&
           verify (rEx.at H₀) cm 1 (indices IEx claim.qs) hs claim.proof.2))
   faithful H cm claim := by
-    rw [LazyOracle.evalAt_bind', evalAt_queryList]
+    rw [evalAt_bind', evalAt_queryList]
     change _ = checkBased (keyAt H) cm _ _ _
     simp only [checkBased, verifyBased, queriedLeaves, evalAt]
     rw [at_eq H₀ H]

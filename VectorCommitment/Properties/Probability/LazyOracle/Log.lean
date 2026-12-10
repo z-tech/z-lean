@@ -38,10 +38,6 @@ theorem evalLog_bind (L : QueryLog σ) (c : AdaptiveComp σ γ) (f : γ → Adap
 theorem evalAt_pure (H : σ.Domain → σ.Range) (a : γ) :
     evalAt H (pure a : AdaptiveComp σ γ) = (pure a : _root_.Id γ) := rfl
 
-theorem evalAt_bind' (H : σ.Domain → σ.Range) (c : AdaptiveComp σ γ) (f : γ → AdaptiveComp σ δ) :
-    evalAt H (c >>= f) = ((evalAt H c : _root_.Id γ) >>= fun a => evalAt H (f a)) :=
-  VCContract.evalAt_bind H c f
-
 theorem lookup_append_of_lookup {L : QueryLog σ} {d : σ.Domain} {r : σ.Range} {x : σ.Domain}
     {y : σ.Range} (hd : L.lookup d = none) (h : L.lookup x = some y) :
     (L.append d r).lookup x = some y := by

@@ -141,7 +141,7 @@ def romVerifierBased (r : RomConfig κ) (n : Nat) (saltBytes : List.Vector Bool 
     have h := romCheckBasedM_hom (M := AdaptiveComp (byteOracle κ)) (N := _root_.Id)
       (fun {γ} (c : AdaptiveComp (byteOracle κ) γ) => (evalAt H c : _root_.Id γ))
       (fun a => AdaptiveComp.evalAt_pure (σ := byteOracle κ) H a)
-      (fun x f => AdaptiveComp.evalAt_bind' (σ := byteOracle κ) H x f)
+      (fun x f => LazyOracle.evalAt_bind' (σ := byteOracle κ) H x f)
       r n saltBytes (fun b => AdaptiveComp.query b) cm (claim.qs.val.map Fin.val) claim.answers.toList claim.proof
     exact h.trans (romCheckBasedM_id r n saltBytes fixed H _ _ _ _)
 

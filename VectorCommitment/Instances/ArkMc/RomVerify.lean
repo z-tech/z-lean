@@ -257,7 +257,7 @@ theorem evalAt_romVerify (r : RomConfig κ) (n : Nat) (H : List UInt8 → Digest
   have h := romCheckM_hom (m := AdaptiveComp (byteOracle κ)) (n' := _root_.Id)
     (fun {γ} (c : AdaptiveComp (byteOracle κ) γ) => (evalAt H c : _root_.Id γ))
     (fun a => AdaptiveComp.evalAt_pure (σ := byteOracle κ) H a)
-    (fun x f => AdaptiveComp.evalAt_bind' (σ := byteOracle κ) H x f)
+    (fun x f => LazyOracle.evalAt_bind' (σ := byteOracle κ) H x f)
     r n (fun a s cs => AdaptiveComp.query (r.bytes a s cs)) cap qs vs pf
   exact h.trans (romCheckM_id r n H cap qs vs pf)
 
