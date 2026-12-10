@@ -6,8 +6,7 @@ import PCP.Src.Trait
 /-!
 # Soundness — abstract security obligation for PCPs
 
-This file declares the typeclass `HasSoundness` mirroring
-`VectorCommitment.HasPositionBinding`: it bundles the numeric
+This file declares the typeclass `HasSoundness`: it bundles the numeric
 `soundnessError` bound *together with* the proof that the PCP verifier's
 acceptance probability on any candidate string is below that bound for
 statements outside the language.
@@ -24,10 +23,7 @@ Classical PCP soundness is *information-theoretic*: the bound holds
 against **any** candidate string `pi : List Alphabet`, not just
 poly-time-bounded ones. We accordingly use the soundness adversary
 type `List Alphabet` directly, without an `OracleComp` or runtime
-budget. This is in contrast to `HasPositionBinding`, which is
-parameterised on a computational `BindingAdversary` because the
-binding property is reductively-secured (CR-hash assumption / ROM
-collision bound). PCPs need no such reduction at this layer.
+budget. PCPs need no computational reduction at this layer.
 
 ## References
 
