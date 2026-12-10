@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.EquivocationCounter
+import VectorCommitment.Instances.ArkMc.Counterexamples.EquivocationCounter
 
 /-! # Equivocation of the based construction
 

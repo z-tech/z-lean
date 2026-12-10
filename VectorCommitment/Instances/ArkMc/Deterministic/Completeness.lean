@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.Tree
+import VectorCommitment.Instances.ArkMc.Spec.Tree
 
 /-! # Completeness of the ark-mc construction
 

@@ -1,5 +1,5 @@
-import VectorCommitment.Instances.ArkMc.BindingRom
-import VectorCommitment.Instances.ArkMc.Security
+import VectorCommitment.Instances.ArkMc.Rom.BindingRom
+import VectorCommitment.Instances.ArkMc.Rom.Security
 import VectorCommitment.Properties.Probability.LazyOracle
 
 /-! # Salted trees in the random oracle model: the canonical verifier and binding

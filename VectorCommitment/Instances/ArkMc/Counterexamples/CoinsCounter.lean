@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.Security
+import VectorCommitment.Instances.ArkMc.Rom.Security
 import VectorCommitment.Properties.Probability.LazyOracle
 
 /-! # `privacy_rom'` needs `hcoins`

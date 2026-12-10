@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.Extract
+import VectorCommitment.Instances.ArkMc.Rom.Extract
 
 /-! # Straightline extraction for ark-mc: the accepted proof is the canonical opening
 

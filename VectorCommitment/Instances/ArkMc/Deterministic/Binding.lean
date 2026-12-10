@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.Completeness
+import VectorCommitment.Instances.ArkMc.Deterministic.Completeness
 
 /-! # Binding of the ark-mc construction
 

@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.PrivacyForest
+import VectorCommitment.Instances.ArkMc.Hiding.PrivacyForest
 
 /-! # Hiding of the based construction: the instance
 

@@ -77,7 +77,7 @@ ark-mc's shipped hashers satisfy):
   digest type throughout (32-byte SHA-256 digests, 28-byte BLAKE3 digests;
   direct trees over 32-byte symbols for SHA-256).
 - A level hasher sees the separator and the **real** children only; padding is
-  the hasher's business. The byte layouts in `Encoding.lean` show that the
+  the hasher's business. The byte layouts in `Spec/Encoding.lean` show that the
   padded SHA-256 and keyed-BLAKE3 encodings are injective, which is what turns
   a collision of the abstract hasher into a collision of the byte hash.
 - The placement is an input (one carry bit per level), as in the book; the
@@ -108,29 +108,29 @@ Both use the canonical verifier (note 1). The hiding theorem also assumes
 
 ## Status of the book's properties
 
-All files are in `Instances/ArkMc/`. Every entry below is proved: there is no
+All files are in `Instances/ArkMc/`, by layer: `Spec/` (the construction), `Deterministic/` (completeness, colliding paths), `Rom/` (random-oracle verifiers, binding, extraction), `Hiding/` (privacy, equivocation) and `Counterexamples/` (the three necessity results). Every entry below is proved: there is no
 `sorry`, `axiom` or `native_decide` anywhere in `Instances/ArkMc`, and
 `#print axioms` on the main theorems shows only `propext`, `Classical.choice`
 and `Quot.sound`. `lake build VectorCommitment` passes.
 
 | Book property (textbook_chapter_draft.tex) | Lean | Needs | Status |
 |---|---|---|---|
-| Placement validity (l. 348) | `Placement.lean`: `placement_validity` | nothing | Proved |
-| Injective byte encoding (l. 672) | `Encoding.lean`: `Sep.bytes_inj`, `sha256Vertex_inj`, `sha256Leaf_inj`, `blake3Message_inj_children`, `sha256Level_collision`, `blake3Level_collision` | nothing | Proved, under `Sep.Fits` (fields fit their byte widths) |
+| Placement validity (l. 348) | `Spec/Placement.lean`: `placement_validity` | nothing | Proved |
+| Injective byte encoding (l. 672) | `Spec/Encoding.lean`: `Sep.bytes_inj`, `sha256Vertex_inj`, `sha256Leaf_inj`, `blake3Message_inj_children`, `sha256Level_collision`, `blake3Level_collision` | nothing | Proved, under `Sep.Fits` (fields fit their byte widths) |
 | Completeness (l. 768) | `complete`, `contract_complete`, `complete_based`, `hidingComplete` | nothing | Proved, for valid configurations |
-| Colliding paths (l. 800) | `Binding.lean`: `colliding_paths`, `no_conflict`; `Based.lean`: `colliding_paths_based`; `BindingRom.lean`: `log_colliding_paths` (collision in the oracle log) | collision resistance | Proved |
-| Binding, ROM bound (l. 832) | `BindingRom.lean`: `binding_rom_canonical`; salted trees: `BasedRom.lean`: `binding_rom_based`; error q(q−1)/2^(κ+1) for both | random oracle | Proved for the canonical verifier (1) |
-| Binding of an honest commitment (l. 864) | `Security.lean`: `honest_binding` (deterministic); `BindingRom.lean`: `honest_binding_rom`, error q(q−1)/2^(κ+1) | collision resistance (deterministic); random oracle (bound) | Proved (1) |
-| Extractability (l. 911) | `ExtractDescent.lean`: `RomConfig.extract` (the extractor); `Extract.lean`: `extractable_rom_canonical` (error (q+capWidth)²(maxArity+1)/2^κ), `extractable_rom_canonical_tight` (q(q−1)/2^(κ+1) + q(capWidth + q·maxArity)/2^κ); salted trees: `ExtractBased.lean`: `RomConfig.extractBased`, `extractable_rom_based` (q(q−1)/2^(κ+1) + q(capWidth + q·maxArity + n)/2^κ) | random oracle | Proved for the canonical verifier (1) |
-| Consistency with the extracted tree (claim, l. 949) | `Extract.lean`: `extract_consistent` (claimed values = extracted values); `ExtractOpening.lean`: `extract_opening` (accepted proof = opening of the extracted trapdoor) | random oracle | Proved (2) |
-| Multi-extractability (l. 981, l. 997) | `Security.lean`: `multi_extractable_rom`; `Extract.lean`: `multi_extractable_rom_canonical` | random oracle | Proved |
-| Cap hiding (l. 1026), cap + opening hiding (l. 1068) | `Privacy.lean`: `privacy_rom'` (contract `SelectiveOpeningPrivacy`, error n·q/2^s + V·q/2^κ; the empty batch is the cap-only case) | random oracle | Proved, with two added hypotheses, each shown necessary (3) |
-| Equivocation (l. 1137) | `EquivocationCounter.lean`: `Equiv.equivocation_rom_false`; `Equivocation.lean`: `ProgEquivocation`, `equivocation_prom_tight` (book's error), `Equiv.progEquivocation_tight` (error n·q/2^s) | programmable random oracle | Proved, with the book's error; false if the simulator cannot program the oracle (proved) (4) |
+| Colliding paths (l. 800) | `Deterministic/Binding.lean`: `colliding_paths`, `no_conflict`; `Spec/Based.lean`: `colliding_paths_based`; `Rom/BindingRom.lean`: `log_colliding_paths` (collision in the oracle log) | collision resistance | Proved |
+| Binding, ROM bound (l. 832) | `Rom/BindingRom.lean`: `binding_rom_canonical`; salted trees: `Rom/BasedRom.lean`: `binding_rom_based`; error q(q−1)/2^(κ+1) for both | random oracle | Proved for the canonical verifier (1) |
+| Binding of an honest commitment (l. 864) | `Rom/Security.lean`: `honest_binding` (deterministic); `Rom/BindingRom.lean`: `honest_binding_rom`, error q(q−1)/2^(κ+1) | collision resistance (deterministic); random oracle (bound) | Proved (1) |
+| Extractability (l. 911) | `Rom/ExtractDescent.lean`: `RomConfig.extract` (the extractor); `Rom/Extract.lean`: `extractable_rom_canonical` (error (q+capWidth)²(maxArity+1)/2^κ), `extractable_rom_canonical_tight` (q(q−1)/2^(κ+1) + q(capWidth + q·maxArity)/2^κ); salted trees: `Rom/ExtractBased.lean`: `RomConfig.extractBased`, `extractable_rom_based` (q(q−1)/2^(κ+1) + q(capWidth + q·maxArity + n)/2^κ) | random oracle | Proved for the canonical verifier (1) |
+| Consistency with the extracted tree (claim, l. 949) | `Rom/Extract.lean`: `extract_consistent` (claimed values = extracted values); `Rom/ExtractOpening.lean`: `extract_opening` (accepted proof = opening of the extracted trapdoor) | random oracle | Proved (2) |
+| Multi-extractability (l. 981, l. 997) | `Rom/Security.lean`: `multi_extractable_rom`; `Rom/Extract.lean`: `multi_extractable_rom_canonical` | random oracle | Proved |
+| Cap hiding (l. 1026), cap + opening hiding (l. 1068) | `Hiding/Privacy.lean`: `privacy_rom'` (contract `SelectiveOpeningPrivacy`, error n·q/2^s + V·q/2^κ; the empty batch is the cap-only case) | random oracle | Proved, with two added hypotheses, each shown necessary (3) |
+| Equivocation (l. 1137) | `Counterexamples/EquivocationCounter.lean`: `Equiv.equivocation_rom_false`; `Hiding/Equivocation.lean`: `ProgEquivocation`, `equivocation_prom_tight` (book's error), `Equiv.progEquivocation_tight` (error n·q/2^s) | programmable random oracle | Proved, with the book's error; false if the simulator cannot program the oracle (proved) (4) |
 
 Notes on statements that differ from a first reading of the book:
 
 1. **Canonical verifier.** The ROM bounds are stated for `romVerifier`
-   (`RomVerify.lean`) and, for salted trees, `romVerifierBased` (`BasedRom.lean`), whose every level hash is one oracle query of exactly the
+   (`Rom/RomVerify.lean`) and, for salted trees, `romVerifierBased` (`Rom/BasedRom.lean`), whose every level hash is one oracle query of exactly the
    hashed bytes. The contract's `VerifierModel.faithful` fixes a verifier's
    verdict under every oracle but not which points it queries; the proofs read
    the hashed inputs from the query log. Whether the bounds hold for every
@@ -144,12 +144,12 @@ Notes on statements that differ from a first reading of the book:
 3. **Hiding hypotheses.** Both are necessary, and both counterexamples are
    proved. `hcoins` (the prover model's coins do not depend on the oracle):
    without it a faithful model can switch to public salts away from the
-   reference oracle (`privacy_rom_without_hcoins_false`, `CoinsCounter.lean`;
+   reference oracle (`privacy_rom_without_hcoins_false`, `Counterexamples/CoinsCounter.lean`;
    one symbol, 2-bit salts, an observer with one query separates two messages
    with probabilities ≥ 255/256 and 1/256). `hfit` (`n < 2^64`, fewer than
    `2^16` levels): without it leaves `0` and `2^64` share a separator, so equal
    symbols with equal salts give equal digests and an observer with no queries
-   separates two messages (`privacy_rom_without_hfit_false`, `FitCounter.lean`;
+   separates two messages (`privacy_rom_without_hfit_false`, `Counterexamples/FitCounter.lean`;
    `n = 2^64 + 1`, 0-bit salts, cap = leaves). The level-wrap half of `hfit` is
    not separately refuted.
 4. **Equivocation needs a programmable oracle.** With a simulator that can

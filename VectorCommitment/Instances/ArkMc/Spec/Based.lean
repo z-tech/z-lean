@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.Contract
+import VectorCommitment.Instances.ArkMc.Spec.Contract
 
 /-! # The based construction
 

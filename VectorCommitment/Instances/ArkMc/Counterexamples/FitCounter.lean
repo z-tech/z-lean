@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.Privacy
+import VectorCommitment.Instances.ArkMc.Hiding.Privacy
 import VectorCommitment.Properties.Probability.LazyOracle
 
 /-! # `privacy_rom'` needs `hfit`

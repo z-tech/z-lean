@@ -1,7 +1,7 @@
-import VectorCommitment.Instances.ArkMc.BindingRom
-import VectorCommitment.Instances.ArkMc.Extract
-import VectorCommitment.Instances.ArkMc.ExtractBased
-import VectorCommitment.Instances.ArkMc.Equivocation
+import VectorCommitment.Instances.ArkMc.Rom.BindingRom
+import VectorCommitment.Instances.ArkMc.Rom.Extract
+import VectorCommitment.Instances.ArkMc.Rom.ExtractBased
+import VectorCommitment.Instances.ArkMc.Hiding.Equivocation
 
 /-! # ark-mc implements the vector commitment contract
 

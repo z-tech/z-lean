@@ -1,5 +1,5 @@
-import VectorCommitment.Instances.ArkMc.BasedRom
-import VectorCommitment.Instances.ArkMc.Extract
+import VectorCommitment.Instances.ArkMc.Rom.BasedRom
+import VectorCommitment.Instances.ArkMc.Rom.Extract
 import VectorCommitment.Properties.Probability.LazyOracle
 import Batteries.Data.Vector.Lemmas
 

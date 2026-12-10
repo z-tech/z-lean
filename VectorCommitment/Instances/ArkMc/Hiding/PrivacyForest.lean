@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.PrivacyTrees
+import VectorCommitment.Instances.ArkMc.Hiding.PrivacyTrees
 
 /-! # Hiding of the based construction: the opening forest
 

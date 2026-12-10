@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.ExtractDescent
+import VectorCommitment.Instances.ArkMc.Rom.ExtractDescent
 
 /-! # Straightline extraction for ark-mc in the random-oracle model
 

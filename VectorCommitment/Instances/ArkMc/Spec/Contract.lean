@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.Binding
+import VectorCommitment.Instances.ArkMc.Deterministic.Binding
 import VectorCommitment.Contract.Lemmas
 
 /-! # The ark-mc construction as a vector commitment

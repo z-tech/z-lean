@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.RomVerify
+import VectorCommitment.Instances.ArkMc.Rom.RomVerify
 import VectorCommitment.Properties.Probability.LazyOracle
 
 /-! # Binding in the random-oracle model

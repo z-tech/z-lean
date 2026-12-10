@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.Based
+import VectorCommitment.Instances.ArkMc.Spec.Based
 
 /-! # The based construction as a hiding vector commitment
 

@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.PrivacyInstance
+import VectorCommitment.Instances.ArkMc.Hiding.PrivacyInstance
 
 /-! # Hiding of the based construction in the random-oracle model
 

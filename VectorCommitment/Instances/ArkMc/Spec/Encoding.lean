@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.Binding
+import VectorCommitment.Instances.ArkMc.Deterministic.Binding
 
 /-! # The bytes ark-mc hashes
 

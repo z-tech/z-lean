@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.EquivocationTree
+import VectorCommitment.Instances.ArkMc.Hiding.EquivocationTree
 
 /-! # Equivocation of the based construction
 

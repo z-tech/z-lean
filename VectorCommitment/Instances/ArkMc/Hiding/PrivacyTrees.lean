@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.Security
+import VectorCommitment.Instances.ArkMc.Rom.Security
 import VectorCommitment.Properties.Probability.LazyOracle
 import Batteries.Data.Vector.Lemmas
 

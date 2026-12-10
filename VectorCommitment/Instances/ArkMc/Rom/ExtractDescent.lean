@@ -1,4 +1,4 @@
-import VectorCommitment.Instances.ArkMc.RomVerify
+import VectorCommitment.Instances.ArkMc.Rom.RomVerify
 import VectorCommitment.Properties.Probability.LazyOracle
 
 /-! # Straightline extraction for ark-mc: the extractor and the descent
