@@ -3,9 +3,10 @@ import VectorCommitment.Properties.Probability.LazyOracle.UntilBad
 
 /-! # Eager evaluation of the lazy oracle
 
-Uniform functions; the lazy oracle is a uniformly random function on any
-finite set containing the program's queries (`run_eager`, `eager`); tables,
-renaming and splitting of pre-sampled tables, and erasing log entries.
+Uniform functions; the lazy oracle is a pre-sampled table on any finite set
+containing the program's queries (`eager`), so programs that agree under every
+fixed oracle have the same distribution (`simulateQ_congr`); renaming and
+splitting of pre-sampled tables, and erasing log entries.
 -/
 
 namespace LazyOracle
@@ -48,78 +49,7 @@ theorem tsum_unif_update (i : ι) (F : (ι → Y) → ℝ≥0∞) :
   rw [key, ← Finset.mul_sum, ← mul_assoc (Fintype.card Y : ℝ≥0∞)⁻¹,
     ENNReal.inv_mul_cancel (by simp [Fintype.card_ne_zero]) (by simp), one_mul]
 
-theorem unif_update (i : ι) (f : (ι → Y) → PMF β) :
-    (uniformAnswer (ι → Y)).bind f =
-      (uniformAnswer (ι → Y)).bind fun g => (uniformAnswer Y).bind fun y => f (Function.update g i y) := by
-  apply PMF.ext
-  intro b
-  simp only [PMF.bind_apply]
-  exact tsum_unif_update i (fun g => f g b)
-
 end Uniform
-
-/-! ## Eager evaluation of the lazy oracle -/
-
-section Eager
-
-variable {σ : OracleSpec} {α : Type}
-
-/-- Every point a program may query, on any answer path. -/
-def pts : AdaptiveComp σ α → Finset σ.Domain
-  | .ret _ => ∅
-  | .call d k => insert d (Finset.univ.biUnion fun r => pts (k r))
-
-/-- The oracle that answers from the log, then from `H` on `D`. -/
-noncomputable def ext (D : Finset σ.Domain) (L : QueryLog σ) (H : D → σ.Range) : σ.Domain → σ.Range :=
-  fun x => (L.lookup x).getD (if h : x ∈ D then H ⟨x, h⟩ else default)
-
-/-- The lazy oracle is a uniformly random function on any finite set
-containing the program's queries. -/
-theorem run_eager (D : Finset σ.Domain) (c : AdaptiveComp σ α) (hc : pts c ⊆ D) (L : QueryLog σ) :
-    (c.run L).map Prod.fst = (uniformAnswer (D → σ.Range)).map fun H => evalAt (ext D L H) c := by
-  induction c generalizing L with
-  | ret a => simp only [run, PMF.pure_map, evalAt]; exact (PMF.map_const _ _).symm
-  | call d k ih =>
-    have hd : d ∈ D := hc (Finset.mem_insert_self _ _)
-    have hk : ∀ r, pts (k r) ⊆ D := fun r =>
-      (Finset.subset_biUnion_of_mem (fun r => pts (k r)) (Finset.mem_univ r)).trans
-        ((Finset.subset_insert _ _).trans hc)
-    cases hl : L.lookup d with
-    | some r =>
-      rw [run, hl, ih r (hk r)]
-      congr 1
-      funext H
-      show evalAt _ (k r) = evalAt _ (k (ext D L H d))
-      simp [ext, hl]
-    | none =>
-      rw [run, hl, PMF.map_bind]
-      simp_rw [fun r => ih r (hk r) (L.append d r)]
-      simp only [PMF.map]
-      rw [unif_update (⟨d, hd⟩ : D)]
-      rw [PMF.bind_comm]
-      congr 1; funext H; congr 1; funext y
-      have he : ext D L (Function.update H ⟨d, hd⟩ y) = ext D (L.append d y) H := by
-        funext x
-        by_cases hx : x = d
-        · subst hx; simp [ext, hl, QueryLog.append, lookup_cons, hd]
-        · have : ∀ h : x ∈ D, (⟨x, h⟩ : D) ≠ ⟨d, hd⟩ := fun h e => hx (congrArg Subtype.val e)
-          simp only [ext, QueryLog.append, lookup_cons, hx, if_false]
-          split_ifs with h
-          · rw [Function.update_of_ne (this h)]
-          · rfl
-      have hy : ext D (L.append d y) H d = y := by simp [ext, QueryLog.append, lookup_cons]
-      simp only [Function.comp_apply, evalAt, he, hy]
-
-/-- Programs that agree under every fixed oracle have the same lazy-oracle
-distribution: extra queries are invisible. -/
-theorem simulateQ_congr {c c' : AdaptiveComp σ α} (h : ∀ H, evalAt H c = evalAt H c') :
-    AdaptiveComp.simulateQ c = AdaptiveComp.simulateQ c' := by
-  unfold AdaptiveComp.simulateQ
-  rw [run_eager (pts c ∪ pts c') c Finset.subset_union_left,
-    run_eager (pts c ∪ pts c') c' Finset.subset_union_right]
-  simp_rw [h]
-
-end Eager
 
 /-! ## Eager tables -/
 
@@ -160,6 +90,21 @@ theorem run_full (c : AdaptiveComp σ α) : ∀ T : QueryLog σ, (∀ x ∈ poin
     rw [this]
     exact ih v T fun x hx => h x
       (Finset.mem_insert.mpr (Or.inr (Finset.mem_biUnion.mpr ⟨v, Finset.mem_univ _, hx⟩)))
+
+/-- Programs that agree under every fixed oracle have the same lazy-oracle
+distribution: extra queries are invisible. -/
+theorem simulateQ_congr {c c' : AdaptiveComp σ α} (h : ∀ H, evalAt H c = evalAt H c') :
+    AdaptiveComp.simulateQ c = AdaptiveComp.simulateQ c' := by
+  classical
+  set D := (points c ∪ points c').toList
+  have hD : D.Nodup := Finset.nodup_toList _
+  unfold AdaptiveComp.simulateQ
+  rw [presample_run c D _ hD (fun _ _ => rfl), presample_run c' D _ hD (fun _ _ => rfl)]
+  refine bind_congr_support _ fun T hT => ?_
+  have hs : ∀ x ∈ D, (T.lookup x).isSome := fun x hx => by
+    obtain ⟨v, hv⟩ := presample_lookup_mem D _ T hT x hx; simp [hv]
+  rw [run_full c T fun x hx => hs x (by simp [D, hx]),
+    run_full c' T fun x hx => hs x (by simp [D, hx]), h]
 
 theorem points_bind (c : AdaptiveComp σ α) (f : α → AdaptiveComp σ β) (H : σ.Domain → σ.Range) :
     points (f (evalAt H c)) ⊆ points (c.bind f) := by
