@@ -5,8 +5,7 @@ import VectorCommitment.Properties.Probability.LazyOracle.Basic
 The fundamental lemma for `PMF`s (`AgreeOff`) and for programs and logs that
 agree until a query falls in a set `S` (`hit`, `track`, `untilBad_bind`); the
 probability `bad X c L` that a lazy run queries `X`, with the same lemma for
-two logs agreeing off `X` (`run_le_add_bad`) and the guessing bound for one
-uniform point (`tsum_bad_guess`).
+two logs agreeing off `X` (`run_le_add_bad`).
 -/
 
 namespace LazyOracle
@@ -332,76 +331,52 @@ section Bad
 variable {σ : OracleSpec} {α : Type}
 
 /-- The probability that a lazy run from `L` queries a point of `X`. -/
-noncomputable def bad (X : Set σ.Domain) : AdaptiveComp σ α → QueryLog σ → ℝ≥0∞
-  | .ret _, _ => 0
-  | .call d k, L => by
-    classical
-    exact if d ∈ X then 1 else
-      match L.lookup d with
-      | some r => bad X (k r) L
-      | none => ∑' r, uniformAnswer σ.Range r * bad X (k r) (L.append d r)
+noncomputable def bad (X : Set σ.Domain) (c : AdaptiveComp σ α) (L : QueryLog σ) : ℝ≥0∞ :=
+  hit X c L true
+
+@[simp] theorem bad_ret (X : Set σ.Domain) (b : α) (L : QueryLog σ) : bad X (.ret b) L = 0 := by
+  simp [bad]
+
+theorem bad_call_mem {X : Set σ.Domain} {d : σ.Domain} (hd : d ∈ X) (k : σ.Range → AdaptiveComp σ α)
+    (L : QueryLog σ) : bad X (.call d k) L = 1 := by
+  simp [bad, hit_call_mem hd]
 
 theorem bad_call_not_mem {X : Set σ.Domain} {d : σ.Domain} {k : σ.Range → AdaptiveComp σ α}
     {L : QueryLog σ} (hd : d ∉ X) :
     bad X (.call d k) L = match L.lookup d with
       | some r => bad X (k r) L
       | none => ∑' r, uniformAnswer σ.Range r * bad X (k r) (L.append d r) := by
-  simp only [bad, hd, if_false]
+  cases hl : L.lookup d with
+  | some r => show hit X (.call d k) L true = hit X (k r) L true; rw [hit_call_some hd k hl]
+  | none =>
+    show hit X (.call d k) L true = ∑' r, uniformAnswer σ.Range r * hit X (k r) (L.append d r) true
+    rw [hit_call_none hd k hl, PMF.bind_apply]
 
 /-- **Identical until bad.** Runs from two logs that agree off `X` give every
 result probabilities within the probability of querying `X`. -/
 theorem run_le_add_bad (X : Set σ.Domain) (c : AdaptiveComp σ α) (a : α) :
     ∀ L₁ L₂ : QueryLog σ, (∀ x ∉ X, L₁.lookup x = L₂.lookup x) →
       ((c.run L₁).map Prod.fst) a ≤ ((c.run L₂).map Prod.fst) a + bad X c L₂ := by
-  induction c with
-  | ret b => intro L₁ L₂ _; simp [run, bad, PMF.pure_map]
-  | call d k ih =>
-    intro L₁ L₂ hL
-    by_cases hd : d ∈ X
-    · simp only [bad, hd, if_true]
-      exact (PMF.coe_le_one _ _).trans le_add_self
-    rw [bad_call_not_mem hd]
-    have hl := hL d hd
-    rw [run, run, hl]
-    cases hl2 : L₂.lookup d with
-    | some r => exact ih r L₁ L₂ hL
-    | none =>
-      simp only [PMF.map_bind, PMF.bind_apply]
-      rw [← ENNReal.tsum_add]
-      refine ENNReal.tsum_le_tsum fun r => ?_
-      rw [← mul_add]
-      gcongr
-      refine ih r _ _ fun x hx => ?_
-      simp only [QueryLog.append, lookup_cons]
-      split_ifs
-      · rfl
-      · exact hL x hx
+  intro L₁ L₂ hL
+  have h := (untilBad_bind (PMF.pure ()) (fun _ => X) (fun _ => c) (fun _ => c) (fun _ => L₁)
+    (fun _ => L₂) (fun _ => SameUntil.refl X c) (fun _ => hL) a (ε := bad X c L₂)
+    (by simp [bad])).1
+  simpa [simulateQFrom] using h
 
-theorem bad_le_one (X : Set σ.Domain) (c : AdaptiveComp σ α) : ∀ L : QueryLog σ, bad X c L ≤ 1 := by
-  induction c with
-  | ret b => intro L; simp [bad]
-  | call d k ih =>
-    intro L
-    by_cases hd : d ∈ X
-    · simp [bad, hd]
-    · rw [bad_call_not_mem hd]
-      split
-      · exact ih _ _
-      · calc ∑' r, uniformAnswer σ.Range r * bad X (k r) _ ≤ ∑' r, uniformAnswer σ.Range r * 1 :=
-              ENNReal.tsum_le_tsum fun r => by gcongr; exact ih _ _
-          _ = 1 := by simp only [mul_one]; exact (uniformAnswer σ.Range).tsum_coe
+theorem bad_le_one (X : Set σ.Domain) (c : AdaptiveComp σ α) (L : QueryLog σ) : bad X c L ≤ 1 :=
+  PMF.coe_le_one _ _
 
 theorem bad_union (X Y : Set σ.Domain) (c : AdaptiveComp σ α) :
     ∀ L : QueryLog σ, bad (X ∪ Y) c L ≤ bad X c L + bad Y c L := by
   induction c with
-  | ret b => intro L; simp [bad]
+  | ret b => intro L; simp
   | call d k ih =>
     intro L
     by_cases hx : d ∈ X
-    · rw [show bad X (.call d k) L = 1 by simp [bad, hx]]
+    · rw [bad_call_mem hx k L]
       exact (bad_le_one _ _ _).trans le_self_add
     by_cases hy : d ∈ Y
-    · rw [show bad Y (.call d k) L = 1 by simp [bad, hy]]
+    · rw [bad_call_mem hy k L]
       exact (bad_le_one _ _ _).trans le_add_self
     have hxy : d ∉ X ∪ Y := fun h => h.elim hx hy
     rw [bad_call_not_mem hx, bad_call_not_mem hy, bad_call_not_mem hxy]
@@ -412,7 +387,7 @@ theorem bad_union (X Y : Set σ.Domain) (c : AdaptiveComp σ α) :
 
 theorem bad_empty (c : AdaptiveComp σ α) : ∀ L : QueryLog σ, bad ∅ c L = 0 := by
   induction c with
-  | ret b => intro L; simp [bad]
+  | ret b => intro L; simp
   | call d k ih =>
     intro L
     rw [bad_call_not_mem (Set.notMem_empty d)]
@@ -429,62 +404,6 @@ theorem bad_list {β : Type} (f : β → σ.Domain) (c : AdaptiveComp σ α) (L 
       ext x; simp
     rw [hs, List.map_cons, List.sum_cons]
     exact (bad_union _ _ c L).trans (add_le_add le_rfl (bad_list f c L ts))
-
-/-- **Guessing.** A program of at most `q` calls queries `f y`, for `y` uniform
-and `f` injective, with probability at most `q/|Y|`. -/
-theorem tsum_bad_guess {Y : Type} [Fintype Y] [Nonempty Y] (f : Y → σ.Domain)
-    (hf : Function.Injective f) :
-    ∀ (c : AdaptiveComp σ α) (q : Nat), Within q c → ∀ L : QueryLog σ,
-      ∑' y, uniformAnswer Y y * bad {f y} c L ≤ q * (Fintype.card Y : ℝ≥0∞)⁻¹ := by
-  intro c
-  induction c with
-  | ret b => intro q _ L; simp [bad]
-  | call d k ih =>
-    intro q hq L
-    cases q with
-    | zero => exact absurd hq (by simp [Within])
-    | succ q =>
-    have hw : ∀ r, Within q (k r) := hq
-    set B : Y → ℝ≥0∞ := fun y => match L.lookup d with
-      | some r => bad {f y} (k r) L
-      | none => ∑' r, uniformAnswer σ.Range r * bad {f y} (k r) (L.append d r) with hB
-    have hpt : ∀ y, bad {f y} (.call d k) L ≤ (if d = f y then 1 else 0) + B y := by
-      intro y
-      by_cases h : d = f y
-      · rw [if_pos h, show bad {f y} (.call d k) L = 1 by simp [bad, h]]
-        exact le_self_add
-      · rw [if_neg h, zero_add, bad_call_not_mem (by simpa using h)]
-    have h1 : ∑' y, uniformAnswer Y y * (if d = f y then (1 : ℝ≥0∞) else 0) ≤
-        (Fintype.card Y : ℝ≥0∞)⁻¹ := by
-      by_cases hex : ∃ y₀, d = f y₀
-      · obtain ⟨y₀, hy₀⟩ := hex
-        rw [tsum_eq_single y₀]
-        · simp [hy₀]
-        · intro y hy
-          rw [if_neg (fun e => hy (hf (e.symm.trans hy₀)))]
-          simp
-      · simp only [not_exists] at hex
-        simp [hex]
-    have h2 : ∑' y, uniformAnswer Y y * B y ≤ q * (Fintype.card Y : ℝ≥0∞)⁻¹ := by
-      rw [hB]
-      split
-      · exact ih _ q (hw _) L
-      · simp_rw [← ENNReal.tsum_mul_left]
-        rw [ENNReal.tsum_comm]
-        calc ∑' r, ∑' y, uniformAnswer Y y * (uniformAnswer σ.Range r * bad {f y} (k r) (L.append d r))
-            = ∑' r, uniformAnswer σ.Range r * ∑' y, uniformAnswer Y y * bad {f y} (k r) (L.append d r) := by
-              congr 1; funext r; rw [← ENNReal.tsum_mul_left]; congr 1; funext y; ring
-          _ ≤ ∑' r, uniformAnswer σ.Range r * (q * (Fintype.card Y : ℝ≥0∞)⁻¹) :=
-              ENNReal.tsum_le_tsum fun r => by gcongr; exact ih r q (hw r) _
-          _ = q * (Fintype.card Y : ℝ≥0∞)⁻¹ := by
-              rw [ENNReal.tsum_mul_right, (uniformAnswer σ.Range).tsum_coe, one_mul]
-    calc ∑' y, uniformAnswer Y y * bad {f y} (.call d k) L
-        ≤ ∑' y, (uniformAnswer Y y * (if d = f y then 1 else 0) + uniformAnswer Y y * B y) :=
-          ENNReal.tsum_le_tsum fun y => by rw [← mul_add]; gcongr; exact hpt y
-      _ = ∑' y, uniformAnswer Y y * (if d = f y then 1 else 0) + ∑' y, uniformAnswer Y y * B y :=
-          ENNReal.tsum_add
-      _ ≤ (Fintype.card Y : ℝ≥0∞)⁻¹ + q * (Fintype.card Y : ℝ≥0∞)⁻¹ := add_le_add h1 h2
-      _ = ((q + 1 : Nat) : ℝ≥0∞) * (Fintype.card Y : ℝ≥0∞)⁻¹ := by push_cast; ring
 
 end Bad
 

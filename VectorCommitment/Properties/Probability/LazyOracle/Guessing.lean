@@ -67,6 +67,27 @@ theorem hit_guess_weighted {T : Type} (m : T → ℝ≥0∞) (P : T → Set σ.D
                     ENNReal.tsum_le_tsum fun r => by gcongr; exact ih r (hc r) _
                 _ = n * δ := by rw [ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
 
+/-- **Guessing one point.** A program of at most `q` calls queries `f y`, for
+`y` uniform and `f` injective, with probability at most `q/|Y|`. -/
+theorem tsum_bad_guess {Y : Type} [Fintype Y] [Nonempty Y] (f : Y → σ.Domain)
+    (hf : Function.Injective f) :
+    ∀ (c : AdaptiveComp σ α) (q : Nat), Within q c → ∀ L : QueryLog σ,
+      ∑' y, uniformAnswer Y y * bad {f y} c L ≤ q * (Fintype.card Y : ℝ≥0∞)⁻¹ := by
+  intro c q hc L
+  refine hit_guess_weighted (uniformAnswer Y) (fun y => {f y}) (fun x => ?_) hc L
+  by_cases hex : ∃ y₀, f y₀ = x
+  · obtain ⟨y₀, rfl⟩ := hex
+    rw [tsum_eq_single y₀]
+    · rw [Set.indicator_of_mem (by simp), uniformAnswer_apply]
+    · intro y hy
+      refine Set.indicator_of_notMem (fun h => hy ?_) _
+      simp only [Set.mem_setOf_eq, Set.mem_singleton_iff] at h
+      exact (hf h).symm
+  · have h0 : ∑' t, {t | x ∈ ({f t} : Set σ.Domain)}.indicator (uniformAnswer Y) t = 0 :=
+      ENNReal.tsum_eq_zero.mpr fun y => Set.indicator_of_notMem (fun h => hex ⟨y, by
+        simp only [Set.mem_setOf_eq, Set.mem_singleton_iff] at h; exact h.symm⟩) _
+    rw [h0]; exact zero_le
+
 /-- **Guessing** (conditional form, for programs that see part of the secret).
 The program and its starting log may depend on the secret through a public
 `view`; it is enough that, conditioned on each value of the view, every fixed

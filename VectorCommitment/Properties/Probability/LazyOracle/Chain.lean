@@ -231,11 +231,11 @@ theorem ex_sdist_update (F : (V → σ.Range) → ℝ≥0∞) :
 theorem bad_congr {α : Type} (X : Set σ.Domain) (c : AdaptiveComp σ α) :
     ∀ L₁ L₂ : QueryLog σ, (∀ x ∉ X, L₁.lookup x = L₂.lookup x) → bad X c L₁ = bad X c L₂ := by
   induction c with
-  | ret b => intro _ _ _; rfl
+  | ret b => intro _ _ _; simp
   | call d k ih =>
     intro L₁ L₂ hL
     by_cases hd : d ∈ X
-    · simp [bad, hd]
+    · rw [bad_call_mem hd, bad_call_mem hd]
     rw [bad_call_not_mem hd, bad_call_not_mem hd, hL d hd]
     split
     · exact ih _ _ _ hL
