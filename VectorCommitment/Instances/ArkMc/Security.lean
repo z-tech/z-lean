@@ -194,8 +194,8 @@ def romLeaf {m s : Nat} (H : List UInt8 → Digest κ) (saltBytes : List.Vector 
 /-- The number of internal vertices of the shape for `n` symbols. -/
 def Config.vertexCount {α : Type} (c : Config α) (n : Nat) : Nat :=
   ((c.plan (c.carry n)).foldl (fun (acc : Nat × Nat) e =>
-    ((split e.2.1.arity e.2.2 (List.replicate acc.1 ())).1.length + acc.2,
-      nextWidth e.2.1.arity e.2.2 acc.1)) (n, 0)).1
+    (nextWidth e.2.1.arity e.2.2 acc.1,
+      (split e.2.1.arity e.2.2 (List.replicate acc.1 ())).1.length + acc.2)) (n, 0)).2
 
 /-- **Hiding of the cap and the opening** (book, Lemmas "MT_Commitment is
 hiding" and "MT_Commitment and MT_Proof are hiding"), as the contract's
