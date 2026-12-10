@@ -138,12 +138,6 @@ theorem lookup_mem {L : QueryLog σ} {x : σ.Domain} {y : σ.Range} (h : L.looku
   rw [← hx]
   exact List.mem_of_find?_eq_some he
 
-theorem lookup_append' (L : QueryLog σ) (d x : σ.Domain) (r : σ.Range) :
-    (L.append d r).lookup x = if d = x then some r else L.lookup x := by
-  by_cases h : d = x
-  · subst h; simp [QueryLog.lookup, QueryLog.append]
-  · simp [QueryLog.lookup, QueryLog.append, h]
-
 /-- The final log of a lazy run extends the starting one. -/
 theorem run_suffix (c : AdaptiveComp σ α) :
     ∀ (L : QueryLog σ) (p : α × QueryLog σ), p ∈ (c.run L).support → L <:+ p.2 := by
@@ -225,7 +219,7 @@ theorem run_freshHit_le (L₀ : QueryLog σ) (D : Finset σ.Range) (q : Nat) (c 
             fun x y h => AdaptiveComp.lookup_append_of_lookup hlk (hpre x y h)
           have hL' : ¬ FreshHit L₀ (L.append d r) D := by
             rintro ⟨x, e, h0, h1, he⟩
-            rw [lookup_append'] at h1
+            rw [lookup_append] at h1
             split_ifs at h1 with hdx
             · cases h1; exact hr he
             · exact hL ⟨x, e, h0, h1, he⟩
