@@ -13,6 +13,8 @@ import VectorCommitment.Instances.ArkMc.BindingRom
 import VectorCommitment.Instances.ArkMc.Extract
 import VectorCommitment.Instances.ArkMc.Privacy
 import VectorCommitment.Instances.ArkMc.Equivocation
+import VectorCommitment.Instances.ArkMc.CoinsCounter
+import VectorCommitment.Instances.ArkMc.FitCounter
 
 /-! # ark-mc's Merkle construction in the vector-commitment contract
 

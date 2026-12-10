@@ -108,7 +108,7 @@ and `Quot.sound`. `lake build VectorCommitment` passes.
 | Extractability (l. 911) | `Extract.lean`: `RomConfig.extract` (the extractor), `extractable_rom_canonical` (error (q+capWidth)²(maxArity+1)/2^κ), `extractable_rom_canonical_tight` (q(q−1)/2^(κ+1) + q(capWidth + q·maxArity)/2^κ) | Proved for the canonical verifier (1) |
 | Consistency with the extracted tree (claim, l. 949) | `Extract.lean`: `extract_consistent` (claimed values = extracted values), `extract_opening` (accepted proof = opening of the extracted trapdoor) | Proved (2) |
 | Multi-extractability (l. 981, l. 997) | `Security.lean`: `multi_extractable_rom`; `Extract.lean`: `multi_extractable_rom_canonical` | Proved |
-| Cap hiding (l. 1026), cap + opening hiding (l. 1068) | `Privacy.lean`: `privacy_rom'` (contract `SelectiveOpeningPrivacy`, error n·q/2^s + V·q/2^κ; the empty batch is the cap-only case) | Proved, with two added hypotheses (3) |
+| Cap hiding (l. 1026), cap + opening hiding (l. 1068) | `Privacy.lean`: `privacy_rom'` (contract `SelectiveOpeningPrivacy`, error n·q/2^s + V·q/2^κ; the empty batch is the cap-only case) | Proved, with two added hypotheses, each shown necessary (3) |
 | Equivocation (l. 1137) | `Equivocation.lean`: `Equiv.equivocation_rom_false`; `ProgEquivocation`, `equivocation_prom_tight` (book's error), `Equiv.progEquivocation_tight` (error n·q/2^s), `equivocation_prom_closed` | False without oracle programming (proved); proved in the programmable ROM (4) |
 
 Notes on statements that differ from a first reading of the book:
@@ -125,11 +125,17 @@ Notes on statements that differ from a first reading of the book:
    shows the latter can differ when a sibling subtree is not in the log. The
    query set must be nonempty (the adapter accepts the empty batch without a
    proof).
-3. **Hiding hypotheses.** `hcoins`: the prover model's coins do not depend on
-   the oracle (otherwise a faithful model can switch to public salts away from
-   the reference oracle, and hiding fails). `hfit`: `n < 2^64` and fewer than
-   `2^16` levels, so separators do not wrap. These two counterexamples are
-   argued in the docstring, not formalised.
+3. **Hiding hypotheses.** Both are necessary, and both counterexamples are
+   proved. `hcoins` (the prover model's coins do not depend on the oracle):
+   without it a faithful model can switch to public salts away from the
+   reference oracle (`privacy_rom_without_hcoins_false`, `CoinsCounter.lean`;
+   one symbol, 2-bit salts, an observer with one query separates two messages
+   with probabilities ≥ 255/256 and 1/256). `hfit` (`n < 2^64`, fewer than
+   `2^16` levels): without it leaves `0` and `2^64` share a separator, so equal
+   symbols with equal salts give equal digests and an observer with no queries
+   separates two messages (`privacy_rom_without_hfit_false`, `FitCounter.lean`;
+   `n = 2^64 + 1`, 0-bit salts, cap = leaves). The level-wrap half of `hfit` is
+   not separately refuted.
 4. **Equivocation needs a programmable oracle.** With a simulator that can
    only query the oracle, equivocation is false for every realistic salt and
    digest size (`Equiv.equivocation_rom_false`; the cap is fixed before the
