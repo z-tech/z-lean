@@ -1,6 +1,7 @@
 import VectorCommitment.Instances.ArkMc.BasedRom
 import VectorCommitment.Instances.ArkMc.Extract
 import VectorCommitment.Properties.Probability.LazyOracle
+import Batteries.Data.Vector.Lemmas
 
 /-! # Straightline extraction for salted trees
 
@@ -40,10 +41,8 @@ theorem RomConfig.extractBased_spec (r : RomConfig κ) (n : Nat)
         (r.extract n L cap).get i) ∈ L := by
   classical
   have e : (r.extractBased (m := m) n saltBytes L cap).get i = Classical.choose h := by
-    have hget : ∀ (f : Fin n → Vector UInt8 m) (i : Fin n), (Vector.ofFn f).get i = f i :=
-      fun f i => by simp [Vector.get]; rfl
     unfold RomConfig.extractBased
-    rw [hget]
+    rw [Vector.get_ofFn]
     simp only [h, dite_true]
   rw [e]
   exact Classical.choose_spec h

@@ -1,6 +1,7 @@
 import VectorCommitment.Instances.ArkMc.Security
 import VectorCommitment.Instances.ArkMc.Privacy
 import VectorCommitment.Properties.Probability.LazyOracle
+import Batteries.Data.Vector.Lemmas
 
 /-! # Equivocation of the based construction
 
@@ -1003,8 +1004,6 @@ theorem update_getD (msg : Message BI) (qs : Batch n) (i : Nat) (hi : i < n)
     (update (rc := rc) (sb := sb) (fixed := fixed) (H₀ := H₀) qs
       (VCContract.values msg qs)).toList.getD i zeroSym = msg.toList.getD i zeroSym := by
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp ho
-  have hget : ∀ (f : Fin n → Vector UInt8 m) (i : Fin n), (Vector.ofFn f).get i = f i :=
-    fun f i => by simp [Vector.get]; rfl
   rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
     List.getElem?_eq_getElem (by rw [Vector.length_toList]; exact hi),
     List.getElem?_eq_getElem (by rw [Vector.length_toList]; exact hi),
@@ -1012,7 +1011,7 @@ theorem update_getD (msg : Message BI) (qs : Batch n) (i : Nat) (hi : i < n)
   show (update (rc := rc) (sb := sb) (fixed := fixed) (H₀ := H₀) qs (VCContract.values msg qs)).get j =
     (msg : Vector (Vector UInt8 m) n).get j
   simp only [update]
-  erw [hget]
+  erw [Vector.get_ofFn]
   erw [lookup_zip_map _ _ _ hj]
   rfl
 

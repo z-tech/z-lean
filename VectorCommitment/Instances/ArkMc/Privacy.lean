@@ -1,5 +1,6 @@
 import VectorCommitment.Instances.ArkMc.Security
 import VectorCommitment.Properties.Probability.LazyOracle
+import Batteries.Data.Vector.Lemmas
 
 /-! # Hiding of the based construction in the random-oracle model
 
@@ -1349,7 +1350,7 @@ open scoped ENNReal
 def vecEquiv (Y : Type) (n : Nat) : (Fin n → Y) ≃ Vector Y n where
   toFun := Vector.ofFn
   invFun := Vector.get
-  left_inv g := funext fun i => by simp [Vector.get]; rfl
+  left_inv g := funext (Vector.get_ofFn g)
   right_inv v := Vector.ext fun i hi => by simp [Vector.get]
 
 /-- A PMF on vectors that gives every vector the same mass is uniform. -/
