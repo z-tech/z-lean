@@ -5,8 +5,5 @@ import VectorCommitment.Contract
 import VectorCommitment.Contract.Lemmas
 import VectorCommitment.Instances.DraftBasedContract
 import VectorCommitment.Instances.SeparatedForestContract
-import VectorCommitment.Profiles.AdversaryQueries
-import VectorCommitment.Profiles.TwoStagePrivacy
-import VectorCommitment.Profiles.Resources
 import VectorCommitment.Instances.SeparatedForestSizes
 import VectorCommitment.Instances.ArkMc

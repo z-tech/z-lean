@@ -15,7 +15,7 @@ import VectorCommitment
 | Document | Read it for |
 |---|---|
 | [`USAGE.md`](USAGE.md) | A worked commit, open and check with a toy hasher |
-| [`CONTRACT.md`](CONTRACT.md) | What a proof system can ask of a vector commitment (`VCContract`), and how it compares with the commit.golf games |
+| [`CONTRACT.md`](CONTRACT.md) | What a proof system can ask of a vector commitment (`VCContract`) |
 | [`DESIGN.md`](DESIGN.md) | The architecture and its mapping to the book and the Rust crates |
 | [`HIDING.md`](HIDING.md) | Why hiding is a separate typeclass |
 | [`ROADMAP.md`](ROADMAP.md) | Milestone history |
@@ -27,7 +27,7 @@ import VectorCommitment
 | [`Src/`](Src/) | The `VectorCommitment` and `HidingVectorCommitment` classes, and the Merkle tree: shapes (perfect binary, k-ary, arbitrary length), capped trees, separated forests. Everything here is computable |
 | [`Src/Security/`](Src/Security/) | The abstract security class `HasPositionBinding`, which Kilian's theorem binds on |
 | [`Contract.lean`](Contract.lean), [`Contract/`](Contract/) | `VCContract`: the contract, `NonHiding` (completeness, position binding, extractability) and `Hiding` (adds hiding and equivocation). See [`CONTRACT.md`](CONTRACT.md) |
-| [`Instances/`](Instances/), [`Profiles/`](Profiles/) | The Merkle commitment draft's based construction and the separated forest as contract instances; alternative binding and privacy games and resource profiles |
+| [`Instances/`](Instances/) | The Merkle commitment draft's based construction and the separated forest as contract instances |
 | [`Properties/`](Properties/) | Theorems about the Merkle tree, and the random-oracle model |
 | [`Examples/`](Examples/), [`Tests/`](Tests/) | Small instances, and `native_decide` round-trip tests with golden values |
 
