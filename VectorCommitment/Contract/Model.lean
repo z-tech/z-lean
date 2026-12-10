@@ -102,6 +102,11 @@ structure ProverModel (I : Instance W) {σ : OracleSpec} (vm : VerifierModel I �
     let (cm, st) := HidingVectorCommitment.commit_hiding (ckAt H) msg.toList (coinsAt H coins)
     (cm, «open» (ckAt H) msg.toList cm (indices I qs) (values msg qs) st)
 
+/-- The prover's coins do not depend on the oracle. Hiding is false without it. -/
+def ProverModel.ObliviousCoins {I : Instance W} {σ : OracleSpec} {vm : VerifierModel I σ}
+    (pm : ProverModel I vm) : Prop :=
+  ∀ H c, HEq (pm.coinsAt H c) c
+
 /-- Bound the observer's oracle calls on every answer path, independently of the
 simulator and the honest algorithm. This includes repeats. -/
 def Within {σ : OracleSpec} {α : Type} : Nat → AdaptiveComp σ α → Prop
