@@ -68,8 +68,6 @@ class VectorCommitment (V : Type) where
 
 `ProverChannel` / `VerifierChannel` are deliberately omitted. The Rust trait threads transcripts through the channel for Fiat-Shamir composition. When integrating with [`InteractiveProtocol/Src/Protocol.lean`](../InteractiveProtocol/Src/Protocol.lean), VectorCommitment's `commit` output becomes a `ProverMessage`.
 
-`MultiVectorCommitment` ([`Src/Multi.lean`](Src/Multi.lean)) mirrors `ark-vc/src/mvc.rs`: the same operations over several vectors at once.
-
 ---
 
 ## 4. Non-goals
