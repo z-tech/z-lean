@@ -8,5 +8,3 @@ import VectorCommitment.Oracle.Programs
 import VectorCommitment.Oracle.Log
 import VectorCommitment.Oracle.Games
 import VectorCommitment.Oracle.AdaptiveCollision
-import VectorCommitment.Oracle.Collision
-import VectorCommitment.Oracle.ROHasher

@@ -258,7 +258,7 @@ theorem run_coll_le {α} (q : Nat) (c : AdaptiveComp spec α) :
 
 /-- **Trace collision bound for Merkle random oracles.** A computation spending
     at most `q` queries to a `κ`-bit random oracle produces a colliding trace
-    with probability at most `collisionBound κ q = q(q-1)/2^(κ+1)`. -/
+    with probability at most `q(q-1)/2^(κ+1)`. -/
 theorem coupling_trace_le_collisionBound {κ : Nat} {α : Type}
     (c : AdaptiveComp (byteOracle κ) α) (q : Nat)
     (hbud : AdaptiveComp.QueryBudget c q) :
