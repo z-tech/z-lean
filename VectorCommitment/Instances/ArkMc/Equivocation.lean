@@ -45,7 +45,7 @@ programming.
 
 `ProgEquivocation` gives the simulator, at opening time, a query log that the
 observer's oracle answers from (`simulateQFrom`), with fresh answers
-elsewhere. The equivocator works as follows (`simCommit`, `simOpen`):
+elsewhere. The equivocator works as follows (`simCommit`, `simOpen₂`):
 
 * Commit: sample honest coins and a table on a finite set covering every
   honest run and every leaf input (`eqDset`). Commit honestly to an all-zero
@@ -53,34 +53,25 @@ elsewhere. The equivocator works as follows (`simCommit`, `simOpen`):
 * Open at `qs` with values `vs`: let `msg'` be the dummy updated at `qs` with
   `vs`. Rename the table by the involution `sig` that exchanges the leaf
   inputs of the dummy with those of `msg'` (same salts). Output the honest
-  opening of `msg'` and the renamed table.
+  opening of `msg'` and the renamed table, with every leaf input of an
+  unopened position (`unopPts`) erased from it.
 
 Renaming fixes every internal-vertex input (`leafPt_ne_internal`, which needs
 `depth < 2^16`). It moves leaf inputs of distinct positions apart
 (`leafPt_index`, which needs `n < 2^64`). It also preserves the uniform table
-(`presample_rename_inv`). So the cap is unchanged (`view_relabel`). The joint
-distribution is then **exactly** the real world for `msg'` (`ideal_eq_real`).
-This uses lazy = eager sampling (`eager`).
-
-`msg'` agrees with the real message on `qs`. Selective-opening privacy
-therefore puts both real worlds within `ε` of the same simulator, which gives
-error `2ε` (`progEquivocation_of_privacy`). `equivocation_prom` instantiates
-this with `privacy_rom'`'s bound and hypotheses:
+(`presample_rename_inv`). So the cap is unchanged (`view_relabel`), and the
+ideal world is a pre-sampled table run on `msg'` (`ideal_eq_table`). The
+hypotheses are those of `privacy_rom'`:
 
 * `hcoins`: the coins are the salts under every oracle. Without it,
   `coinsAt` may depend on the oracle and the salts need not be uniform.
 * `hfit`: the separators fit their byte widths.
 
-The privacy conclusion is taken as the hypothesis `hpriv`;
-`equivocation_prom_closed` discharges it with `privacy_rom'`.
-
-**The tight error.** Going through the privacy simulator twice costs `2ε`.
-The book's error is reached directly (`progEquivocation_tight`): the opening
-stage `simOpen₂` also erases, from the handed-out table, every leaf input of an
-unopened position (`unopPts`). After a second relabelling (`ideal_tau`), the
-ideal world is the honest world of `msg` with those entries erased. The real
-world keeps only the entries its honest run reads (`hidPts`), so the two worlds
-agree until the observer queries `hidPts` (`Oracle.untilBad_bind`). A third
+**The error** (`progEquivocation_tight`). After a second relabelling
+(`ideal_tau`), the ideal world is the honest world of `msg` with the unopened
+leaf entries erased. The real world keeps only the entries its honest run
+reads (`hidPts`), so the two worlds agree until the observer queries `hidPts`
+(`Oracle.untilBad_bind`); lazy and eager sampling agree (`eager`). A third
 relabelling moves the unopened salts to `fixed` (`hit_rho`), so the view no
 longer depends on them, and `Oracle.hit_guess_salted` bounds that event by
 `q·(#unopened)/2^s ≤ n·q/2^s`. `equivocation_prom_tight` states the book's
@@ -1454,19 +1445,6 @@ theorem lookup_zip_map {α β : Type} [BEq α] [LawfulBEq α] (f : α → β) :
       simp only [List.map_cons, List.zip_cons_cons, List.lookup, hb, lookup_zip_map f l i this]
 
 omit pm in
-theorem values_update (msg : Message BI) (qs : Batch n) :
-    VCContract.values (update (rc := rc) (sb := sb) (fixed := fixed) (H₀ := H₀) qs
-      (VCContract.values msg qs)) qs = VCContract.values msg qs := by
-  unfold VCContract.values
-  refine List.map_congr_left fun i hi => ?_
-  have hget : ∀ (f : Fin n → Vector UInt8 m) (i : Fin n), (Vector.ofFn f).get i = f i :=
-    fun f i => by simp [Vector.get]; rfl
-  simp only [update]
-  erw [hget]
-  erw [lookup_zip_map _ _ _ hi]
-  rfl
-
-omit pm in
 /-- The leaf inputs of the updated message (to be relabelled). -/
 def ptA (c : Coins) (qs : Batch n) (vals : List (Vector UInt8 m)) (i : Nat) : List UInt8 :=
   leafPt rc n sb i (c.toList.getD i fixed)
@@ -1507,12 +1485,6 @@ noncomputable def simOpenP (post : Batch n → QueryLog (byteOracle κ) → Quer
     PMF ((List (List.Vector Bool s) × List (List (Digest κ))) × QueryLog (byteOracle κ)) :=
   PMF.pure ((evalAt (tableFn (rename (sig hn st.1 qs vals) st.2))
       (pm.honest (update qs vals) st.1 qs)).2, post qs (rename (sig hn st.1 qs vals) st.2))
-
-/-- Opening stage: relabel the opened leaves and open the updated message. -/
-noncomputable def simOpen (hn : n < 256 ^ 8) (st : Coins × QueryLog (byteOracle κ)) (qs : Batch n)
-    (vals : List (Vector UInt8 m)) :
-    PMF ((List (List.Vector Bool s) × List (List (Digest κ))) × QueryLog (byteOracle κ)) :=
-  simOpenP pm (fun _ L => L) hn st qs vals
 
 theorem tableFn_rename (τ : _root_.Equiv.Perm (List UInt8)) (hτ : τ.symm = τ)
     (T : QueryLog (byteOracle κ)) : tableFn (rename τ T) = tableFn T ∘ τ := by
@@ -1617,46 +1589,7 @@ theorem ideal_eq_table (post : Batch n → QueryLog (byteOracle κ) → QueryLog
     _ = (presample D []).bind F :=
         presample_rename_inv τ D (Finset.nodup_toList _) hτD hF
 
-/-- **The ideal world is the real world of the updated message.** -/
-theorem ideal_eq_real (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
-    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
-    (hfit : n < 256 ^ 8 ∧ rc.arities.length < 256 ^ 2)
-    (msg : Message BI) (qs : Batch n) (obs : View (BasedScheme (BK (m := m) rc n sb fixed H₀)) →
-      AdaptiveComp (byteOracle κ) Bool) :
-    ((simCommit pm).bind fun p => (simOpen pm hfit.1 p.2 qs (VCContract.values msg qs)).bind fun o =>
-        AdaptiveComp.simulateQFrom (obs (p.1, o.1)) o.2) =
-      pm.honestCoins.bind fun c => AdaptiveComp.simulateQ
-        ((pm.honest (update qs (VCContract.values msg qs)) c qs).bind obs) := by
-  refine (ideal_eq_table pm (fun _ L => L) (fun _ _ _ h => h) hck hcoins hfit msg qs obs).trans ?_
-  congr 1; funext c
-  exact (eager _ obs _ (Finset.nodup_toList _) fun x hx =>
-    Finset.mem_toList.mpr (mem_eqDset_points pm _ c qs x hx)).symm
-
-
-/-- **Programmable equivocation from selective-opening privacy.** The
-equivocator commits honestly to a dummy message under a pre-sampled table; at
-opening it reprograms the opened leaves' oracle inputs to the requested
-values. Its joint output is *exactly* the real world for the dummy message
-updated at the opened positions (`ideal_eq_real`), which privacy relates to
-the real world of the actual message through the privacy simulator: error `2ε`. -/
-theorem progEquivocation_of_privacy (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
-    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
-    (hfit : n < 256 ^ 8 ∧ rc.arities.length < 256 ^ 2) {q : Nat} {ε : ℝ≥0∞}
-    (hpriv : SelectiveOpeningPrivacy pm q ε) : ProgEquivocation pm q (2 * ε) := by
-  obtain ⟨sim, hsim⟩ := hpriv
-  refine ⟨Coins × QueryLog (byteOracle κ), simCommit pm, simOpen pm hfit.1, fun msg qs obs hw => ?_⟩
-  dsimp only
-  erw [ideal_eq_real pm hck hcoins hfit msg qs obs]
-  have h1 := hsim msg qs obs hw
-  have h2 := hsim (update qs (VCContract.values msg qs)) qs obs hw
-  dsimp only at h1 h2
-  erw [values_update] at h2
-  obtain ⟨a1, b1⟩ := h1
-  obtain ⟨a2, b2⟩ := h2
-  rw [two_mul, ← add_assoc, ← add_assoc]
-  exact ⟨a1.trans (add_le_add b2 le_rfl), a2.trans (add_le_add b1 le_rfl)⟩
-
-/-! ### The tight error: no detour through the privacy simulator
+/-! ### The equivocation error
 
 The equivocator `simOpen₂` hands out the relabelled table with every leaf input
 of an unopened position erased. Its ideal world is then the honest world of
@@ -2136,45 +2069,6 @@ open VCContract VectorCommitment
 open scoped ENNReal
 
 variable {κ : Nat}
-
-/-- **Equivocation** (book, Lemma "equivocation") for the based construction,
-corrected: in the programmable random-oracle model (`ProgEquivocation`), with
-the extra hypotheses of `privacy_rom'` (honest coins interpreted as the salts
-under every oracle; separators fit their byte widths), and twice the privacy
-error. `hpriv` is the conclusion of `privacy_rom'` for the same arguments; the
-hypotheses `hsalt`, `hvk`, `huniform` are those of `privacy_rom'`, kept so
-that the two statements line up. -/
-theorem equivocation_prom {m s : Nat} (r : RomConfig κ) (n : Nat) (saltBytes : List.Vector Bool s → List UInt8)
-    (_hsalt : Function.Injective saltBytes) (fixed : List.Vector Bool s) {H₀ : List UInt8 → Digest κ}
-    (vm : VerifierModel (basedInstance (⟨r.at H₀, romLeaf (m := m) H₀ saltBytes, n, fixed⟩ :
-      BasedKey (Digest κ) (Vector UInt8 m) (List.Vector Bool s))) (VectorCommitment.Probability.byteOracle κ))
-    (_hvk : ∀ H, vm.vkAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
-    (pm : ProverModel _ vm) (hck : ∀ H, pm.ckAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
-    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
-    (hfit : n < 256 ^ 8 ∧ r.arities.length < 256 ^ 2)
-    (_huniform : ∀ a b, pm.honestCoins a = pm.honestCoins b) (q : Nat)
-    (hpriv : SelectiveOpeningPrivacy pm q
-      ((n * q : ℝ≥0∞) / 2 ^ s + ((r.at H₀).vertexCount n * q : ℝ≥0∞) / 2 ^ κ)) :
-    ProgEquivocation pm q
-      (2 * ((n * q : ℝ≥0∞) / 2 ^ s + ((r.at H₀).vertexCount n * q : ℝ≥0∞) / 2 ^ κ)) :=
-  Equiv.progEquivocation_of_privacy pm hck hcoins hfit hpriv
-
-/-- **Equivocation, closed** (twice the privacy error): `equivocation_prom`
-applied to `privacy_rom'`. No privacy hypothesis. -/
-theorem equivocation_prom_closed {m s : Nat} (r : RomConfig κ) (n : Nat)
-    (saltBytes : List.Vector Bool s → List UInt8)
-    (hsalt : Function.Injective saltBytes) (fixed : List.Vector Bool s) {H₀ : List UInt8 → Digest κ}
-    (vm : VerifierModel (basedInstance (⟨r.at H₀, romLeaf (m := m) H₀ saltBytes, n, fixed⟩ :
-      BasedKey (Digest κ) (Vector UInt8 m) (List.Vector Bool s))) (VectorCommitment.Probability.byteOracle κ))
-    (hvk : ∀ H, vm.vkAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
-    (pm : ProverModel _ vm) (hck : ∀ H, pm.ckAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
-    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
-    (hfit : n < 256 ^ 8 ∧ r.arities.length < 256 ^ 2)
-    (huniform : ∀ a b, pm.honestCoins a = pm.honestCoins b) (q : Nat) :
-    ProgEquivocation pm q
-      (2 * ((n * q : ℝ≥0∞) / 2 ^ s + ((r.at H₀).vertexCount n * q : ℝ≥0∞) / 2 ^ κ)) :=
-  equivocation_prom r n saltBytes hsalt fixed vm hvk pm hck hcoins hfit huniform q
-    (privacy_rom' r n saltBytes hsalt fixed vm hvk pm hck hcoins hfit huniform q)
 
 /-- **Equivocation with the book's error** (book, Lemma "equivocation"), in
 the programmable random-oracle model: error `n·q/2^s + V·q/2^κ`, the hiding
