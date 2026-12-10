@@ -71,17 +71,6 @@ theorem evalAt_queryList (H : σ.Domain → σ.Range) :
     rw [evalAt_bind', evalAt_queryList H ds]
     rfl
 
-theorem simulateQ_call_call (P : σ.Domain) (f : σ.Range → σ.Range → Bool) :
-    AdaptiveComp.simulateQ (AdaptiveComp.call P fun h => AdaptiveComp.call P fun h' =>
-      AdaptiveComp.ret (f h h')) = (uniformAnswer σ.Range).map fun h => f h h := by
-  unfold AdaptiveComp.simulateQ
-  rw [AdaptiveComp.run, QueryLog.lookup_empty]
-  simp only [PMF.map_bind]
-  rw [PMF.map]
-  congr 1; funext h
-  rw [AdaptiveComp.run, lookup_append, ite_eq_left rfl]
-  simp [AdaptiveComp.run_ret, PMF.pure_map]
-
 /-! ## Finiteness -/
 
 theorem finite_vector (β : Type) [Finite β] (n : Nat) : Finite (Vector β n) := by
@@ -90,6 +79,9 @@ theorem finite_vector (β : Type) [Finite β] (n : Nat) : Finite (Vector β n) :
   intro u v h
   have h' : u.toList = v.toList := congrArg Subtype.val h
   exact Vector.toList_inj.mp h'
+
+theorem finite_uint8 : Finite UInt8 :=
+  Finite.of_injective (fun x : UInt8 => x.toFin) fun _ _ h => UInt8.toFin_inj.mp h
 
 theorem finite_batch (n : Nat) : Finite (Batch n) := by
   refine Finite.of_injective (β := Fin n → Bool) (fun qs => fun i => decide (i ∈ qs.val)) ?_

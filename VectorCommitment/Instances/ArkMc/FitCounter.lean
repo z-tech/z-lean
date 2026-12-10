@@ -25,37 +25,6 @@ namespace ArkMc.FitCounter
 open VCContract VectorCommitment AdaptiveComp VectorCommitment.Probability LazyOracle
 open scoped ENNReal
 
-/-! ## Oracle-program helpers -/
-
-section Helpers
-
-variable {σ : OracleSpec}
-
-/-- A program that is `true` under every fixed oracle is `true` with probability one. -/
-theorem simulateQ_of_forall {c : AdaptiveComp σ Bool} (h : ∀ H, evalAt H c = true) :
-    AdaptiveComp.simulateQ c = PMF.pure true := by
-  rw [LazyOracle.simulateQ_congr (c' := AdaptiveComp.ret true) (fun H => h H)]
-  simp [AdaptiveComp.simulateQ, PMF.pure_map]
-
-/-- Two queries at distinct points, compared: `false` has positive probability. -/
-theorem false_mem_support_call_call [DecidableEq σ.Range] {x y : σ.Domain} (hxy : x ≠ y)
-    {u v : σ.Range} (huv : u ≠ v) :
-    false ∈ (AdaptiveComp.simulateQ (AdaptiveComp.call x fun a =>
-      AdaptiveComp.call y fun b => AdaptiveComp.ret (decide (a = b)))).support := by
-  unfold AdaptiveComp.simulateQ
-  rw [AdaptiveComp.run, QueryLog.lookup_empty]
-  have hl : QueryLog.lookup (QueryLog.append QueryLog.empty x u) y = none := by
-    simp [QueryLog.lookup, QueryLog.append, QueryLog.empty, hxy]
-  rw [PMF.mem_support_map_iff]
-  refine ⟨(false, QueryLog.append (QueryLog.append QueryLog.empty x u) y v), ?_, rfl⟩
-  rw [PMF.mem_support_bind_iff]
-  refine ⟨u, by simp, ?_⟩
-  rw [AdaptiveComp.run, hl, PMF.mem_support_bind_iff]
-  refine ⟨v, by simp, ?_⟩
-  simp [AdaptiveComp.run, huv]
-
-end Helpers
-
 /-! ## The instance -/
 
 /-- Bits as bytes, one byte per bit. -/

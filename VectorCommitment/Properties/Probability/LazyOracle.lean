@@ -4,5 +4,6 @@ import VectorCommitment.Properties.Probability.LazyOracle.Guessing
 import VectorCommitment.Properties.Probability.LazyOracle.Presample
 import VectorCommitment.Properties.Probability.LazyOracle.Eager
 import VectorCommitment.Properties.Probability.LazyOracle.Chain
+import VectorCommitment.Properties.Probability.LazyOracle.Programs
 import VectorCommitment.Properties.Probability.LazyOracle.Log
 import VectorCommitment.Properties.Probability.LazyOracle.Games

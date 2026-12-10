@@ -670,9 +670,6 @@ local notation "Coins" => HidingVectorCommitment.Randomness (basedInstance (BK (
 
 variable (pm : ProverModel BI vm)
 
-theorem finite_uint8 : Finite UInt8 :=
-  Finite.of_injective (fun x : UInt8 => x.toFin) fun _ _ h => UInt8.toFin_inj.mp h
-
 omit pm in
 @[instance_reducible] noncomputable def fintypeSym : Fintype (Vector UInt8 m) :=
   @Fintype.ofFinite _ (@finite_vector UInt8 finite_uint8 m)

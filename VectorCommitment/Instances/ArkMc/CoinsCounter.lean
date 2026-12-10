@@ -198,65 +198,6 @@ theorem card_range : Fintype.card (byteOracle 8).Range = 256 := by
   change Fintype.card (List.Vector Bool 8) = 256
   simp [card_vector]
 
-section Generic
-
-variable {σ : OracleSpec}
-
-/-- Two queries `P`, `Q` fresh in `L`; accept iff the answers agree (`f` decides equality). -/
-theorem two_step (f : σ.Range → σ.Range → Bool) (hf : ∀ a b, f a b = true ↔ a = b)
-    (L : QueryLog σ) (P Q : σ.Domain) (hP : L.lookup P = none) (hQ : L.lookup Q = none) :
-    ((AdaptiveComp.call P fun (d : σ.Range) =>
-      AdaptiveComp.call Q fun (h' : σ.Range) => AdaptiveComp.ret (f d h')).run L).map
-        Prod.fst true = if P = Q then 1 else (Fintype.card σ.Range : ℝ≥0∞)⁻¹ := by
-  rw [run_call_of_none hP, PMF.map_bind, PMF.bind_apply]
-  by_cases hPQ : P = Q
-  · subst hPQ
-    rw [if_pos rfl]
-    have : ∀ d : σ.Range, ((AdaptiveComp.run (AdaptiveComp.call P
-        fun (h' : σ.Range) => AdaptiveComp.ret (f d h')) (L.append P d)).map
-          Prod.fst) true = 1 := by
-      intro d
-      rw [run_call_of_some (show (L.append P d).lookup P = some d by
-        rw [lookup_append, if_pos rfl])]
-      simp [PMF.pure_map, (hf d d).mpr rfl]
-    simp_rw [this, mul_one]
-    exact (uniformAnswer _).tsum_coe
-  · rw [if_neg hPQ]
-    have : ∀ d : σ.Range, ((AdaptiveComp.run (AdaptiveComp.call Q
-        fun (h' : σ.Range) => AdaptiveComp.ret (f d h')) (L.append P d)).map
-          Prod.fst) true = (Fintype.card σ.Range : ℝ≥0∞)⁻¹ := by
-      intro d
-      rw [run_call_of_none (show (L.append P d).lookup Q = none by
-        rw [lookup_append, if_neg hPQ, hQ]), PMF.map_bind, PMF.bind_apply]
-      simp only [AdaptiveComp.run_ret, PMF.pure_map, PMF.pure_apply]
-      rw [tsum_eq_single d]
-      · simp [(hf d d).mpr rfl, uniformAnswer_apply]
-      · intro b hb
-        have : f d b = false := by
-          cases h : f d b
-          · rfl
-          · exact absurd ((hf d b).mp h).symm hb
-        simp [this]
-    simp_rw [this, ENNReal.tsum_mul_right, (uniformAnswer _).tsum_coe, one_mul]
-
-/-- A first fresh query `z`, then the two-query test, with `P` depending on
-the first answer and neither `P` nor `Q` equal to `z`. -/
-theorem three_step (f : σ.Range → σ.Range → Bool) (hf : ∀ a b, f a b = true ↔ a = b)
-    (z Q : σ.Domain) (P : σ.Range → σ.Domain) (hP : ∀ h, P h ≠ z) (hQ : Q ≠ z) :
-    AdaptiveComp.simulateQ (AdaptiveComp.call z fun h => AdaptiveComp.call (P h)
-        fun (d : σ.Range) => AdaptiveComp.call Q fun (h' : σ.Range) => AdaptiveComp.ret (f d h')) true =
-      ∑' h, uniformAnswer σ.Range h *
-        (if P h = Q then 1 else (Fintype.card σ.Range : ℝ≥0∞)⁻¹) := by
-  unfold AdaptiveComp.simulateQ
-  rw [run_call_of_none (QueryLog.lookup_empty _), PMF.map_bind, PMF.bind_apply]
-  refine tsum_congr fun h => ?_
-  congr 1
-  refine two_step f hf _ _ _ ?_ ?_
-  · rw [lookup_append, if_neg (Ne.symm (hP h))]; rfl
-  · rw [lookup_append, if_neg (Ne.symm hQ)]; rfl
-
-end Generic
-
 theorem leafIn_ne_z (x : Sym) (r : Salt) : leafIn 0 x r ≠ zPt := by
   intro h
   have := congrArg List.length h
