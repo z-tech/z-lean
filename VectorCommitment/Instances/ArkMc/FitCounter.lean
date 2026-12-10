@@ -31,19 +31,6 @@ section Helpers
 
 variable {σ : OracleSpec}
 
-/-- Query a list of points, in order. -/
-def queryList : List σ.Domain → AdaptiveComp σ (List σ.Range)
-  | [] => AdaptiveComp.ret []
-  | d :: ds => AdaptiveComp.call d fun h => (queryList ds).bind fun hs => AdaptiveComp.ret (h :: hs)
-
-theorem evalAt_queryList (H : σ.Domain → σ.Range) :
-    ∀ ds : List σ.Domain, evalAt H (queryList ds) = ds.map H
-  | [] => rfl
-  | d :: ds => by
-    change evalAt H ((queryList ds).bind fun hs => AdaptiveComp.ret (H d :: hs)) = _
-    rw [evalAt_bind', evalAt_queryList H ds]
-    rfl
-
 /-- A program that is `true` under every fixed oracle is `true` with probability one. -/
 theorem simulateQ_of_forall {c : AdaptiveComp σ Bool} (h : ∀ H, evalAt H c = true) :
     AdaptiveComp.simulateQ c = PMF.pure true := by

@@ -74,24 +74,6 @@ theorem at_eq (H H' : List UInt8 → Digest 8) : rEx.at H = rEx.at H' := rfl
 def leafIn (i : Nat) (x : Sym) (r : Salt) : List UInt8 :=
   ((rEx.at H₀).sep 1 0 i 1).bytes ++ bitBytes r ++ x.toList
 
-/-- Query a list of points, in order. -/
-def queryList : List (byteOracle 8).Domain → AdaptiveComp (byteOracle 8) (List (byteOracle 8).Range)
-  | [] => AdaptiveComp.ret []
-  | d :: ds => AdaptiveComp.call d fun h => (queryList ds).bind fun hs => AdaptiveComp.ret (h :: hs)
-
-theorem evalAt_bind' {β γ : Type} (H : (byteOracle 8).Domain → (byteOracle 8).Range)
-    (c : AdaptiveComp (byteOracle 8) β) (f : β → AdaptiveComp (byteOracle 8) γ) :
-    evalAt H (c.bind f) = evalAt H (f (evalAt H c)) :=
-  evalAt_bind H c f
-
-theorem evalAt_queryList (H : (byteOracle 8).Domain → (byteOracle 8).Range) :
-    ∀ ds : List (byteOracle 8).Domain, evalAt H (queryList ds) = ds.map H
-  | [] => rfl
-  | d :: ds => by
-    change evalAt H ((queryList ds).bind fun hs => AdaptiveComp.ret (H d :: hs)) = _
-    rw [evalAt_bind', evalAt_queryList H ds]
-    rfl
-
 /-- The canonical verifier: query the opened leaves, then verify. -/
 noncomputable def vmEx : VerifierModel IEx (byteOracle 8) where
   vkAt H := keyAt H

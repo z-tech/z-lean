@@ -65,19 +65,17 @@ def queryList : List σ.Domain → AdaptiveComp σ (List σ.Range)
   | [] => AdaptiveComp.ret []
   | d :: ds => AdaptiveComp.call d fun h => (queryList ds).bind fun hs => AdaptiveComp.ret (h :: hs)
 
+theorem evalAt_bind' {β γ : Type} (H : σ.Domain → σ.Range) (c : AdaptiveComp σ β)
+    (f : β → AdaptiveComp σ γ) : evalAt H (c.bind f) = evalAt H (f (evalAt H c)) :=
+  evalAt_bind H c f
+
 theorem evalAt_queryList (H : σ.Domain → σ.Range) :
     ∀ ds : List σ.Domain, evalAt H (queryList ds) = ds.map H
   | [] => rfl
   | d :: ds => by
     change evalAt H ((queryList ds).bind fun hs => AdaptiveComp.ret (H d :: hs)) = _
-    rw [show ((queryList ds).bind fun hs => AdaptiveComp.ret (H d :: hs)) =
-      (queryList ds >>= fun hs => AdaptiveComp.ret (H d :: hs)) from rfl, evalAt_bind,
-      evalAt_queryList H ds]
+    rw [evalAt_bind', evalAt_queryList H ds]
     rfl
-
-theorem evalAt_bind' {β γ : Type} (H : σ.Domain → σ.Range) (c : AdaptiveComp σ β)
-    (f : β → AdaptiveComp σ γ) : evalAt H (c.bind f) = evalAt H (f (evalAt H c)) :=
-  evalAt_bind H c f
 
 theorem simulateQ_call_call (P : σ.Domain) (f : σ.Range → σ.Range → Bool) :
     AdaptiveComp.simulateQ (AdaptiveComp.call P fun h => AdaptiveComp.call P fun h' =>
