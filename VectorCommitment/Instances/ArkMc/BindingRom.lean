@@ -226,7 +226,7 @@ theorem RomConfig.bytes_inj (r : RomConfig κ) (a : Nat) (s : Sep) {cs ds : List
 theorem hasCollision_of_pcollides (r : RomConfig κ) (L : QueryLog (byteOracle κ)) (a : Nat)
     (h : PCollides fun s cs => L.lookup (r.bytes a s cs)) : QueryLog.hasCollision L := by
   obtain ⟨s, cs, cs', d, hne, hl, h₁, h₂⟩ := h
-  exact ⟨_, QueryLog.mem_of_lookup h₁, _, QueryLog.mem_of_lookup h₂,
+  exact ⟨_, lookup_mem h₁, _, lookup_mem h₂,
     fun e => hne (r.bytes_inj a s hl e), rfl⟩
 
 theorem RomConfig.arity_pos (r : RomConfig κ) {n : Nat} (hv : r.valid n = true)

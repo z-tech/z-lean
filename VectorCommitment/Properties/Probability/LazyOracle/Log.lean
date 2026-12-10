@@ -124,16 +124,6 @@ open scoped ENNReal
 
 variable {σ : OracleSpec} {α : Type}
 
-theorem QueryLog.mem_of_lookup {σ : OracleSpec} {L : QueryLog σ} {x : σ.Domain} {y : σ.Range}
-    (h : L.lookup x = some y) : (x, y) ∈ L := by
-  simp only [QueryLog.lookup, Option.map_eq_some_iff] at h
-  obtain ⟨e, he, rfl⟩ := h
-  have hm := List.mem_of_find?_eq_some he
-  have hx := List.find?_some he
-  simp only [decide_eq_true_eq] at hx
-  rw [← hx]
-  exact hm
-
 /-! ## Lazy-oracle facts -/
 
 section Lazy

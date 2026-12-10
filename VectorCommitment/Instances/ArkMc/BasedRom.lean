@@ -236,7 +236,7 @@ theorem log_colliding_paths_based (r : RomConfig κ) (n : Nat) (saltBytes : List
   obtain ⟨ls₂, hc₂, r₂, d₂, hd₂, hm₂⟩ := romCheckBasedO_at h₂ hy
   by_cases hd : d₁ = d₂
   · subst hd
-    exact ⟨_, QueryLog.mem_of_lookup hd₁, _, QueryLog.mem_of_lookup hd₂,
+    exact ⟨_, lookup_mem hd₁, _, lookup_mem hd₂,
       fun e => hxy (leafBytes_symbol e), rfl⟩
   · exact log_colliding_paths r n L cap hc₁ hc₂ hm₁ hm₂ hd
 
