@@ -11,6 +11,8 @@ import VectorCommitment.Instances.ArkMc.RomVerify
 import VectorCommitment.Instances.ArkMc.BindingRom
 import VectorCommitment.Instances.ArkMc.Extract
 import VectorCommitment.Instances.ArkMc.Privacy
+import VectorCommitment.Instances.ArkMc.EquivocationTree
+import VectorCommitment.Instances.ArkMc.EquivocationCounter
 import VectorCommitment.Instances.ArkMc.Equivocation
 import VectorCommitment.Instances.ArkMc.CoinsCounter
 import VectorCommitment.Instances.ArkMc.FitCounter
