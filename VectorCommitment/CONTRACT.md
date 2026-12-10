@@ -64,23 +64,4 @@ A concrete hash needs its own argument that it behaves as the assumed oracle.
 |---|---|
 | ark-mc, unsalted trees | `ArkMc.arkMc_implements_non_hiding`: `NonHiding`, every valid configuration |
 | ark-mc, salted trees | `ArkMc.arkMc_implements_hiding`: `Hiding`, every valid configuration, assuming the prover's salts do not depend on the oracle and fewer than 2^64 symbols and 2^16 levels; both assumptions are shown necessary. Details in [ARK_MC.md](ARK_MC.md) |
-| One-level direct tree, [Examples/DraftDirect.lean](Examples/DraftDirect.lean) | Completeness. A constant hash breaks binding (`constantHash_break`); a one-byte transparent profile is complete and binding with error 0 ([DraftDirectBinding.lean](Examples/DraftDirectBinding.lean)) |
-| Salted leaves over a direct tree, [Instances/DraftBased.lean](Instances/DraftBased.lean) | Completeness for every salt vector, from completeness of the direct tree (`MerkleDraft.Based.complete_of_direct`) |
 | Zook forest, [Instances/SeparatedForestContract.lean](Instances/SeparatedForestContract.lean) | Completeness reduced to an explicit statement (`hidingComplete_iff`), not proved. Binding, extraction, hiding and equivocation open |
-
-## Variant games
-
-commit.golf ([rules](https://github.com/Layr-Labs/commit.golf/blob/af0566c1027c0f17178fbdaa6bec3da52d03f815/RULES.md))
-states binding and hiding differently:
-
-- it counts every adversary call, repeats included;
-- its hiding adversary may query the oracle before it chooses its messages
-  and batch.
-
-These variants are stated, not proved for any instance:
-
-| Game | Lean |
-|---|---|
-| Binding counting every adversary call | [`AdversaryQueries.PositionBinding`](Profiles/AdversaryQueries.lean) |
-| Hiding with a first stage that picks messages and batch | [`TwoStagePrivacy.Indistinguishable`](Profiles/TwoStagePrivacy.lean) |
-| Commitment width, call counts, prover cost, proof bytes | [`Resources`](Profiles/Resources.lean) |
