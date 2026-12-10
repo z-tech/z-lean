@@ -1,4 +1,4 @@
-import VectorCommitment.Properties.Probability.LazyOracle.Basic
+import VectorCommitment.Properties.Probability.LazyOracle.Log
 
 /-! # Pre-sampling the lazy oracle
 
@@ -115,24 +115,6 @@ theorem presample_lookup_mem : ∀ (ds : List σ.Domain) (L T : QueryLog σ),
       subst this
       exact ⟨h, by rw [presample_lookup_not_mem _ _ _ hT x hm, lookup_append, ite_eq_left rfl]⟩
 
-/-- Runs only extend the cache. -/
-theorem run_lookup_of_mem (c : AdaptiveComp σ α) : ∀ (L : QueryLog σ) (p : α × QueryLog σ),
-    p ∈ (c.run L).support → ∀ x v, L.lookup x = some v → p.2.lookup x = some v := by
-  induction c with
-  | ret a => intro L p hp x v h; simp at hp; rw [hp]; exact h
-  | call d k ih =>
-    intro L p hp x v h
-    simp only [AdaptiveComp.run] at hp
-    cases hL : L.lookup d with
-    | some r => rw [hL] at hp; exact ih r L p hp x v h
-    | none =>
-      rw [hL] at hp
-      simp only [PMF.support_bind, Set.mem_iUnion] at hp
-      obtain ⟨r, _, hp⟩ := hp
-      refine ih r _ p hp x v ?_
-      rw [lookup_append, ite_eq_right]; · exact h
-      rintro rfl; rw [hL] at h; cases h
-
 theorem toOuterMeasure_le_of_support {β : Type} (p : PMF β) {s t : Set β}
     (h : ∀ x ∈ p.support, x ∈ s → x ∈ t) : p.toOuterMeasure s ≤ p.toOuterMeasure t := by
   rw [PMF.toOuterMeasure_apply, PMF.toOuterMeasure_apply]
@@ -236,7 +218,7 @@ theorem final_query_le {Pf : Type} (op : AdaptiveComp σ Pf) (x : Pf → σ.Doma
     rw [AdaptiveComp.run_bind, PMF.support_bind] at hw
     simp only [Set.mem_iUnion] at hw
     obtain ⟨u, hu, hw⟩ := hw
-    have hl := run_lookup_of_mem op L u hu (x u.1) (t u.1) (hL u.1)
+    have hl := (evalLog_of_run op L u hu).2 (x u.1) (t u.1) (hL u.1)
     simp only [AdaptiveComp.run, hl, PMF.support_pure, Set.mem_singleton_iff] at hw
     subst hw
     exact hp (hP u.1 hw1)
@@ -308,7 +290,7 @@ theorem two_openings_le {Salt C S Pf : Type} [Fintype Salt]
       · gcongr
         exact final_query_le (op u.1.2) (fun pf => d (salt pf))
           (fun _ h => acc u.1.1 h) u.2 (fun pf => tv (salt pf))
-          (fun pf => run_lookup_of_mem prog T u hu _ _ (htv _)) _
+          (fun pf => (evalLog_of_run prog T u hu).2 _ _ (htv _)) _
           (fun pf hpf => ⟨salt pf, hpf⟩)
       · rw [PMF.mem_support_iff, not_not] at hu
         have hu' : prog.run T u = 0 := hu
