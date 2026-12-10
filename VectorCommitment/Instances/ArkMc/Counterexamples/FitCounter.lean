@@ -129,7 +129,7 @@ noncomputable def pmF : ProverModel IF vmF where
       Config.plan, Config.depth, RomConfig.at, rFit, romLeaf, Config.sep]
     rfl
 
-theorem hcoinsF : ∀ H c, (pmF.coinsAt H c).toList = c.toList := fun _ _ => rfl
+theorem hcoinsF : pmF.ObliviousCoins := fun _ _ => HEq.rfl
 
 theorem coins_eq (a b : HidingVectorCommitment.Randomness IF.ck) : a = b := by
   change Vector Salt N at a b
@@ -281,7 +281,7 @@ theorem privacy_rom_without_hfit_false :
         BasedKey (Digest κ) (Vector UInt8 m) (List.Vector Bool s))) (byteOracle κ))
       (_hvk : ∀ H, vm.vkAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
       (pm : ProverModel _ vm) (_hck : ∀ H, pm.ckAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
-      (_hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+      (_hcoins : pm.ObliviousCoins)
       (_huniform : ∀ a b, pm.honestCoins a = pm.honestCoins b) (q : Nat),
       SelectiveOpeningPrivacy pm q
         ((n * q : ℝ≥0∞) / 2 ^ s + ((r.at H₀).vertexCount n * q : ℝ≥0∞) / 2 ^ κ)) :=

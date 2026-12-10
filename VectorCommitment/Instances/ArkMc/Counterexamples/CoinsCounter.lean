@@ -160,8 +160,9 @@ theorem huniform : ∀ a b, pmCoins.honestCoins a = pmCoins.honestCoins b := fun
   rw [honestCoins_apply, honestCoins_apply]
 
 /-- `hcoins` indeed fails. -/
-theorem not_hcoins : ¬ ∀ H c, (pmCoins.coinsAt H c).toList = c.toList := by
-  intro h
+theorem not_hcoins : ¬ pmCoins.ObliviousCoins := by
+  intro hob
+  have h := coins_toList_of_oblivious pmCoins (fun _ => rfl) hob
   let c0 : HidingVectorCommitment.Randomness IEx.ck := (#v[List.Vector.replicate 2 true] : Vector Salt 1)
   have key := h (fun _ => List.Vector.replicate 8 true) c0
   have hne : (List.Vector.replicate 8 true : Digest 8) ≠ List.Vector.replicate 8 false := by

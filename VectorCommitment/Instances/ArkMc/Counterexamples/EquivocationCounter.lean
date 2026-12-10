@@ -274,12 +274,12 @@ theorem equivocation_rom_false :
         BasedKey (Digest κ) (Vector UInt8 m) (List.Vector Bool s))) (byteOracle κ))
       (_hvk : ∀ H, vm.vkAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
       (pm : ProverModel _ vm) (_hck : ∀ H, pm.ckAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
-      (_hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+      (_hcoins : pm.ObliviousCoins)
       (_hfit : n < 256 ^ 8 ∧ r.arities.length < 256 ^ 2)
       (_huniform : ∀ a b, pm.honestCoins a = pm.honestCoins b) (q : Nat),
       Equivocation pm q ((n * q : ℝ≥0∞) / 2 ^ s + ((r.at H₀).vertexCount n * q : ℝ≥0∞) / 2 ^ κ)) :=
   fun h => Counter.not_equivocation (h 8 1 2 Counter.rEx 1 Counter.bitBytes Counter.bitBytes_injective
-    Counter.fixedEx Counter.H₀ Counter.vmEx (fun _ => rfl) Counter.pmEx (fun _ => rfl) (fun _ _ => rfl)
+    Counter.fixedEx Counter.H₀ Counter.vmEx (fun _ => rfl) Counter.pmEx (fun _ => rfl) (fun _ _ => HEq.rfl)
     ⟨by norm_num, by norm_num [Counter.rEx]⟩ Counter.huniformEx 1)
 
 end ArkMc.Equiv

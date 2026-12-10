@@ -76,4 +76,17 @@ theorem hidingComplete (k : BasedKey α Sym Salt) (hv : k.cfg.valid k.n = true) 
     rw [hlen] at h
     exact h
 
+/-- Vectors related by `HEq` have equal lists once their lengths are equal. -/
+theorem toList_eq_of_heq {β : Type} {a b : Nat} {x : Vector β a} {y : Vector β b}
+    (hab : a = b) (h : HEq x y) : x.toList = y.toList := by
+  subst hab; cases h; rfl
+
+/-- For a based instance, oblivious coins keep the salt list: the key under
+every oracle has the same length as the reference key by `hn`. -/
+theorem coins_toList_of_oblivious {k : BasedKey α Sym Salt} {σ : OracleSpec}
+    {vm : VerifierModel (basedInstance k) σ} (pm : ProverModel _ vm)
+    (hn : ∀ H, (pm.ckAt H).n = k.n) (hcoins : pm.ObliviousCoins) :
+    ∀ H c, (pm.coinsAt H c).toList = c.toList := fun H c =>
+  toList_eq_of_heq (hn H) (hcoins H c)
+
 end ArkMc
