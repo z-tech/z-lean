@@ -161,4 +161,4 @@ Notes on statements that differ from a first reading of the book:
    with the sharper `n·q/2^s`.
 
 `Oracle.lean` is a general library on the lazy random oracle used above:
-identical-until-bad, guessing hidden salts, fresh answers, bad answers.
+identical-until-bad and guessing hidden salts.
