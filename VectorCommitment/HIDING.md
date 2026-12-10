@@ -4,8 +4,6 @@ Five scenarios motivating the two-typeclass split between `VectorCommitment` and
 
 The two-typeclass design fixes Footguns 1, 4, and 5 structurally; Footguns 2 and 3 are fixed orthogonally and hold under either architecture.
 
-**Lean-specific note on zero-cost `Salt = Unit`.** Just as Rust's `()` is a ZST that compiles away, Lean's `Unit` is reduced by the kernel: `Unit`-valued fields in a structure are erased during compilation. The non-hiding code path therefore pays no runtime cost for the salt machinery — the difference between the two designs is purely about *what the type system forces callers to acknowledge*, not about generated code.
-
 ## Footgun 1: ZK-required callsite accepts a non-hiding commitment
 
 **Situation.** A SNARK prover's witness-commit function is written as

@@ -12,7 +12,6 @@ This document describes the abstract interface in [`Src/Trait.lean`](Src/Trait.l
 1. **The book's three-method core is the API.** `Commit`, `Open`, `Check` — nothing more at the top level.
 2. **Every associated type we add is a known concession.** The Rust trait keeps three associated types; Lean inherits the same discipline.
 3. **Hiding is a distinct capability, not a parameter of a single scheme.** `VectorCommitment` and `HidingVectorCommitment` are separate typeclasses; downstream code that requires hiding bounds on the second. See [HIDING.md](HIDING.md).
-4. **Computability for `Src/`.** Everything under `VectorCommitment/Src/` is `def` (not `noncomputable`), so the tests exercise real round-trips. Probability statements live under `VectorCommitment/Properties/`, `Contract/` and `Instances/` and may be `noncomputable`.
 
 ---
 
@@ -52,17 +51,11 @@ class VectorCommitment (V : Type) where
   Commitment       : Type
   CommitmentState  : Type
   Proof            : Type
-  /-- Trusted setup. Returns universal parameters; tests fix the RNG seed. -/
   setup  : (maxLen maxQueries : Nat) → ULift.{0} UInt64 → UniversalParams
-  /-- Trim universal parameters to a specific length / query budget. -/
   trim   : UniversalParams → (len queries : Nat) → CommitterKey × VerifierKey
-  /-- Commit to a message vector. Returns the commitment and an opaque state
-      (containing the trapdoor). -/
   commit : CommitterKey → List Alphabet → Commitment × CommitmentState
-  /-- Construct an opening proof for a subset of locations. -/
-  «open» : CommitterKey → List Alphabet → Commitment → List Index → List Alphabet → CommitmentState → Proof
-  /-- Verify an opening proof. Returns `true` for an honest proof and
-      `false` for a forged one. -/
+  «open» : CommitterKey → List Alphabet → Commitment → List Index → List Alphabet →
+           CommitmentState → Proof
   check  : VerifierKey → Commitment → List Index → List Alphabet → Proof → Bool
 ```
 
