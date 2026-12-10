@@ -24,21 +24,39 @@ has the honest prover and `verifyTranscript`.
 every adversary and every `ε > 0`,
 
 ```
-argumentError ≤ ε_PCP(n) + ε_VC(κ, q) + ε
+argumentError ≤ ε_PCP(n) + εVC + ε
 ```
 
-where `ε_PCP` comes from [`PCP`](../PCP/)'s `HasSoundness` and `ε_VC` from
-[`VectorCommitment`](../VectorCommitment/)'s `HasPositionBinding`. The theorem is abstract in
-both: it holds for any PCP and vector commitment that provide those classes. It also takes three
-hypotheses that a concrete instantiation must discharge: the verifier rejects replies of the
-wrong length, queries stay within the proof length, and each position is missed by the
-rewinding samples with probability at most `1/N` (true when the samples are i.i.d.).
+where `ε_PCP` comes from [`PCP`](../PCP/)'s `HasSoundness`; the theorem holds for any PCP that
+provides that class.
 
 The proof goes through Lemma 5.3 ([`Properties/Lemma53.lean`](Properties/Lemma53.lean)) and the
 rewinding reductor of Construction 5.5 ([`Properties/Reductor.lean`](Properties/Reductor.lean)).
 
-No concrete instance is provided. In particular no Merkle tree is yet proved to satisfy
-`HasPositionBinding` (see [`VectorCommitment`](../VectorCommitment/README.md#status)).
+## What the theorem assumes
+
+Besides `HasSoundness`, `kilian_soundness` takes these hypotheses (`Lemma53.lemma53` takes all
+but `hwf`):
+
+- `h_case1`: the probability, over `Lemma53.experiment`, of `Lemma53.disagreeingAnswers` (the
+  verifier accepts and the adversary's answer differs from the reductor's string `Π̃` at a
+  position the reductor covered) is at most `εVC`. No commitment scheme in this repository
+  proves it.
+- `h_per_pos`: each position below `ℓ` is queried by the verifier and missed by the rewinding
+  samples with probability at most `1/N` (true when the samples are i.i.d.). It bounds case 2
+  through `Lemma53.bound_case2`.
+- `hwf` (`WellFormedVerifier`): the verifier rejects replies of the wrong length; and
+  `h_queries_bound`: queries stay below the proof length `ℓ`.
+
+`h_case1` cannot yet be proved for a hash-based scheme such as ark-mc. In
+`Lemma53.experiment` the commit phase, the reductor and the response phase each run under
+their own `OracleComp.simulateQ`, which starts from `QueryLog.empty`, so the three phases see
+independent oracles. `VectorCommitment.check vk` is a pure function that makes no oracle
+query, `vk` is a fixed argument of the experiment, and `Adversary` has no query budget.
+
+Future work: restate the experiment as a single oracle computation whose commitment check is
+a `VCContract.VerifierModel` ([`VectorCommitment/Contract/Model.lean`](../VectorCommitment/Contract/Model.lean)).
+Then `VCContract.PositionBinding`, which ark-mc is proved to satisfy, would bound case 1.
 
 ## Status
 
