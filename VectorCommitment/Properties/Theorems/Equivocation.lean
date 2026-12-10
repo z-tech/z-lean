@@ -14,12 +14,10 @@ The real distributional content lives in two places:
   Carries the `(RootSim, OpeningSim)` simulator pair, the distinguisher
   advantage, and the error bound as typeclass fields.
 
-* **Merkle ROM instance** — [`Properties/Probability/Instances/EquivocationROM.lean`](../Probability/Instances/EquivocationROM.lean).
-  Discharges the typeclass for `MerkleCommitment (ROHasherValue κ) S` under
-  the programmable random-oracle model with bound `Q · d · q / 2^κ + Q² / 2^s`.
-  Currently has two open sorries (`equivocationAdvantage` + `equivocation_bound`)
-  pending the programmable-RO extension to `OracleComp`. See that file's
-  `## Open work` section.
+* **Merkle ROM instance** — none yet. A placeholder instance whose fields
+  were `sorry` was removed. Proved equivocation for ark-mc's construction,
+  with a programmable random oracle, is in z-tech/z-lean#41
+  (`Instances/ArkMc/Equivocation.lean`).
 
 A standalone `theorem mt_equivocation : …` would duplicate the typeclass-level
 statement with weaker plumbing and no consumers — kept as documentation only.

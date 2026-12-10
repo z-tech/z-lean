@@ -22,7 +22,9 @@ A security model discharges this class by:
   * exhibiting an `Error` bound and proving the advantage is below it.
 
 Model-specific instances live under:
-  * `VectorCommitment/Properties/Probability/Instances/BindingROM.lean`
+  * random-oracle model: none yet (a placeholder instance whose fields were
+    `sorry` was removed; z-tech/z-lean#41 proves
+    random-oracle bounds against `VCContract` for ark-mc's construction)
   * `VectorCommitment/Properties/StandardModel/Instances/BindingCR.lean`  (reserved)
 
 Higher-level protocol theorems (Kilian's Theorem 5.1, BCS soundness,
