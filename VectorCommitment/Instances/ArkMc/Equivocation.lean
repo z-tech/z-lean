@@ -1066,11 +1066,6 @@ noncomputable def vmEx : VerifierModel IEx (byteOracle 8) where
     erw [List.map_map]
     rfl
 
-theorem toList_one {β : Type} (v : Vector β 1) : v.toList = [v[0]] := by
-  obtain ⟨⟨l⟩, hl⟩ := v
-  match l, hl with
-  | [a], _ => rfl
-
 def coinsV (c : HidingVectorCommitment.Randomness IEx.ck) : Vector Salt 1 := c
 
 noncomputable def pmEx : ProverModel IEx vmEx where
@@ -1730,11 +1725,6 @@ theorem update_getD (msg : Message BI) (qs : Batch n) (i : Nat) (hi : i < n)
   erw [hget]
   erw [lookup_zip_map _ _ _ hj]
   rfl
-
-omit pm in
-theorem getD_toList {β : Type} (v : Vector β n) (d : β) (i : Nat) (h : i < v.toList.length) :
-    v.toList.getD i d = v.toList[i] := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h, Option.getD_some]
 
 theorem view_out (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
     (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)

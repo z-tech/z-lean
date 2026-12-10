@@ -141,9 +141,6 @@ at a level of arity `a`. -/
 def RomConfig.bytes (r : RomConfig κ) (a : Nat) (s : Sep) (cs : List (Digest κ)) : List UInt8 :=
   s.bytes ++ (cs.map r.enc).flatten ++ List.replicate ((a - cs.length) * r.width) 0
 
-theorem RomConfig.romLevel_hash (r : RomConfig κ) (H : List UInt8 → Digest κ) (a : Nat) (s : Sep)
-    (cs : List (Digest κ)) : (romLevel r.enc r.width H a).hash s cs = H (r.bytes a s cs) := rfl
-
 /-- The plan of `r.at H` without its hashers: `(level number, arity, carry bit)`,
 bottom level first. -/
 def RomConfig.shape (r : RomConfig κ) (carry : List Bool) : List (Nat × Nat × Bool) :=
