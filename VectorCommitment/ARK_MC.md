@@ -82,3 +82,31 @@ ark-mc's shipped hashers satisfy):
   a collision of the abstract hasher into a collision of the byte hash.
 - The placement is an input (one carry bit per level), as in the book; the
   minimum-hash dynamic program is not formalised, only validity.
+- The contract's adapter accepts the empty batch (with empty values), because
+  the contract asks for completeness on the empty batch; ark-mc itself rejects
+  an empty query set.
+- Random-oracle statements use `byteOracle κ` (one query per hashed byte
+  string) and fixed-width injective digest encodings (`RomConfig.enc`).
+- The book's `q + 2L` queries are counted as one budget `q` of distinct oracle
+  inputs over the whole experiment, as the contract's `PositionBinding` does.
+
+## Status of the book's properties
+
+All files are in `Instances/ArkMc/`. "Proved" means no `sorry` in the
+declaration or anything it uses. `lake build VectorCommitment` passes.
+
+| Book property (textbook_chapter_draft.tex) | Lean | Status |
+|---|---|---|
+| Placement validity (Lemma, l. 348) | `Placement.lean`: `placement_validity` (with `chunks_length`, `nextWidth_close`, `nextWidth_promote`) | Proved. Levels listed bottom first as (arity, carry), top level closing, arities positive. |
+| Injective byte encoding (l. 672) | `Encoding.lean`: `Sep.bytes_length`, `Sep.bytes_inj`, `sha256Vertex_inj`, `sha256Leaf_inj`, `blake3Message_inj_children`, `sha256Level_collision`, `blake3Level_collision` | Proved, under `Sep.Fits` (n < 2^64, level < 2^16, index < 2^64, count < 2^8). |
+| Completeness (l. 768) | `Completeness.lean`: `complete`; `Contract.lean`: `contract_complete` (contract `Complete`); `Based.lean`: `complete_based`; `BasedContract.lean`: `hidingComplete` (contract `HidingComplete`) | Proved, for valid configurations (`Config.valid`). |
+| Colliding paths (l. 800) | `Binding.lean`: `colliding_paths`, `no_conflict`; `Based.lean`: `colliding_paths_based` | Proved. |
+| Binding, ROM bound (Lemma "MT is binding", l. 832) | `Security.lean`: `binding_rom` (bound q(q−1)/2^(κ+1)); `Contract.lean`: `fulfils_of_collisionFree` | `binding_rom`: **sorry**. Missing: a win puts two distinct colliding byte strings in the final query log (via `colliding_paths` and `Encoding.lean`), then `coupling_trace_le_collisionBound`. `fulfils_of_collisionFree`: proved under the assumption that no level hasher collides (vacuous for a real hash; the quantitative content is `colliding_paths`). |
+| Binding of an honest commitment (l. 864) | `Security.lean`: `honest_binding` | Deterministic core proved: an accepted opening of an honest commitment claims the message's values or yields a level collision. The probability bound then follows from the collision bound; not stated separately. |
+| Extractability (Lemma "MT is extractable", l. 911) | `Security.lean`: `extractionGame`, `Extractable`, `extractable_rom` | **sorry**. Missing: the extractor (descend the log by separators from the cap) and its analysis. Bound stated: (q + capWidth)²·(maxArity + 1)/2^κ, a conservative form of the book's O((q+V)²/2^λ). |
+| Consistency with the extracted tree (Claim, l. 949) | none | **Not stated**: it is about the book's extractor, which is not yet defined in Lean (see `extractable_rom`). |
+| Multi-extractability (l. 981) and across configurations (l. 997) | `Security.lean`: `multi_extractable_rom` | Proved from single-instance extractability by a union bound (two instances, the inductive step). So it inherits `extractable_rom`'s `sorry`. The `(pid, sid)` distinctness is needed only for the single statements to hold on a shared log, so it is not a hypothesis here. |
+| Cap hiding (l. 1026) and cap + opening hiding (l. 1068) | `Security.lean`: `privacy_rom` (contract `SelectiveOpeningPrivacy`; the empty batch is the cap-only case) | **sorry**. Missing: the simulator and the hybrids over hidden regions. Bound n·q/2^s + V·q/2^κ, with uniform salts (`huniform`). |
+| Equivocation (l. 1137) | `Security.lean`: `Equivocation`, `equivocation_rom` | **sorry**. Missing: the conditioned two-stage simulator and the hybrids of `privacy_rom`. |
+
+No `axiom` and no `native_decide` anywhere in `Instances/ArkMc`.

@@ -217,4 +217,47 @@ theorem privacy_rom {m s : Nat} (r : RomConfig κ) (n : Nat) (saltBytes : List.V
       ((n * q : ℝ≥0∞) / 2 ^ s + ((r.at H₀).vertexCount n * q : ℝ≥0∞) / 2 ^ κ) := by
   sorry
 
+/-! ## Equivocation (based construction) -/
+
+section Equivocation
+
+variable {W : Type} [HidingVectorCommitment W]
+
+/-- Equivocation (book, §"Equivocation"): a two-stage simulator, possibly
+inefficient, first produces a commitment with no knowledge of the message and
+later an opening to any values at any batch; for every message and batch, the
+joint view is `ε`-close to an honest commitment and opening for observers of
+at most `q` oracle calls. -/
+def Equivocation {I : Instance W} {σ : OracleSpec} {vm : VerifierModel I σ}
+    (pm : ProverModel I vm) (q : Nat) (ε : ℝ≥0∞) : Prop :=
+  ∃ (S : Type) (simCommit : PMF (AdaptiveComp σ (Commitment W × S)))
+    (simOpen : S → Batch I.length → List (Alphabet W) → AdaptiveComp σ (Proof W)),
+    ∀ (msg : Message I) (qs : Batch I.length) (observe : View W → AdaptiveComp σ Bool),
+      (∀ v, Within q (observe v)) →
+      let real := pm.honestCoins.bind fun c =>
+        AdaptiveComp.simulateQ ((pm.honest msg c qs).bind observe)
+      let ideal := simCommit.bind fun prog => AdaptiveComp.simulateQ
+        ((prog.bind fun p => (simOpen p.2 qs (VCContract.values msg qs)).bind fun pf =>
+          AdaptiveComp.ret (p.1, pf)).bind observe)
+      real true ≤ ideal true + ε ∧ ideal true ≤ real true + ε
+
+end Equivocation
+
+/-- **Equivocation** (book, Lemma "equivocation") for the based construction,
+with the error of `privacy_rom`.
+
+Missing: the conditioned simulator (sample the cap, then condition the salts
+and hidden labels on the cap and the requested values) and the hybrids of
+`privacy_rom`. -/
+theorem equivocation_rom {m s : Nat} (r : RomConfig κ) (n : Nat) (saltBytes : List.Vector Bool s → List UInt8)
+    (hsalt : Function.Injective saltBytes) (fixed : List.Vector Bool s) {H₀ : List UInt8 → Digest κ}
+    (vm : VerifierModel (basedInstance (⟨r.at H₀, romLeaf (m := m) H₀ saltBytes, n, fixed⟩ :
+      BasedKey (Digest κ) (Vector UInt8 m) (List.Vector Bool s))) (VectorCommitment.Probability.byteOracle κ))
+    (hvk : ∀ H, vm.vkAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
+    (pm : ProverModel _ vm) (hck : ∀ H, pm.ckAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
+    (huniform : ∀ a b, pm.honestCoins a = pm.honestCoins b) (q : Nat) :
+    Equivocation pm q
+      ((n * q : ℝ≥0∞) / 2 ^ s + ((r.at H₀).vertexCount n * q : ℝ≥0∞) / 2 ^ κ) := by
+  sorry
+
 end ArkMc
