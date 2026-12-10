@@ -830,34 +830,47 @@ theorem og_logs (X : AdaptiveComp σ α) (f : α → AdaptiveComp σ Bool) (g : 
 
 end Game
 
-theorem extractable_rom_canonical_tight (r : RomConfig κ) (n : Nat) (H₀ : List UInt8 → Digest κ) (q : Nat) :
-    Extractable (romVerifier r n H₀) q
-      ((q : ℝ≥0∞) * (q - 1) / 2 ^ (κ + 1) + ((q * (r.capWidth + q * r.maxArity) : ℕ) : ℝ≥0∞) / 2 ^ κ) := by
+/-- **The extraction game from collisions and fresh hits.** Let `E` be a
+candidate extractor and `D L cm` a set of at most `c + |L|·M` digests. If every
+accepted opening that contradicts `E` (commitment-time log `Lc`, final log
+`Lf`) gives a collision of `Lf` or a query first answered after `Lc` with an
+answer in `D Lc cm`, then `E` extracts with error
+`q(q-1)/2^(κ+1) + q·(c + q·M)/2^κ`. -/
+theorem extractable_of_collision_or_freshHit {V : Type} [VectorCommitment V] {I : Instance V}
+    (vm : VerifierModel I (byteOracle κ)) (q c M : Nat)
+    (E : QueryLog (byteOracle κ) → Commitment V → Message I)
+    (D : QueryLog (byteOracle κ) → Commitment V → Finset (byteOracle κ).Range)
+    (hD : ∀ L cm, (D L cm).card ≤ c + L.length * M)
+    (h : ∀ (Lc Lf : QueryLog (byteOracle κ)) (cm : Commitment V) (claim : Claim I),
+      Lc <:+ Lf → (∀ x y, Lc.lookup x = some y → Lf.lookup x = some y) →
+      AdaptiveComp.evalLog Lf (vm.verify cm claim) = some true →
+      ∀ ix ∈ claim.qs.val.zip claim.answers.toList, ix.2 ≠ (E Lc cm).get ix.1 →
+      QueryLog.hasCollision Lf ∨ FreshHit Lc Lf (D Lc cm)) :
+    Extractable vm q ((q : ℝ≥0∞) * (q - 1) / 2 ^ (κ + 1) + ((q * (c + q * M) : ℕ) : ℝ≥0∞) / 2 ^ κ) := by
   classical
-  refine ⟨r.extract n, fun S cp op hbud => ?_⟩
+  refine ⟨E, fun S cp op hbud => ?_⟩
   unfold extractionGame
-  set vm := romVerifier r n H₀ with hvm
   -- the open phase with the verification, as budgeted
-  let G2 : (Commitment (Scheme (Digest κ)) × S) → AdaptiveComp (byteOracle κ) Bool :=
+  let G2 : (Commitment V × S) → AdaptiveComp (byteOracle κ) Bool :=
     fun v => op v.2 >>= fun claim => vm.verify v.1 claim
-  let A : (Commitment (Scheme (Digest κ)) × S) × QueryLog (byteOracle κ) → ℝ≥0∞ :=
+  let A : (Commitment V × S) × QueryLog (byteOracle κ) → ℝ≥0∞ :=
     fun p => ((G2 p.1).run p.2).toOuterMeasure {x | QueryLog.hasCollision x.2}
-  let B : (Commitment (Scheme (Digest κ)) × S) × QueryLog (byteOracle κ) → ℝ≥0∞ :=
-    fun p => ((G2 p.1).run p.2).toOuterMeasure {x | FreshHit p.2 x.2 (r.mentioned p.2 p.1.1)}
+  let B : (Commitment V × S) × QueryLog (byteOracle κ) → ℝ≥0∞ :=
+    fun p => ((G2 p.1).run p.2).toOuterMeasure {x | FreshHit p.2 x.2 (D p.2 p.1.1)}
   rw [PMF.bind_apply]
   calc ∑' p, (cp.run QueryLog.empty) p * _
       ≤ ∑' p, (cp.run QueryLog.empty) p * (A p + B p) := by
         refine ENNReal.tsum_le_tsum fun p => mul_le_mul_right ?_ _
         rw [← PMF.toOuterMeasure_apply_singleton, PMF.toOuterMeasure_map_apply]
         calc _ ≤ _ := PMF.toOuterMeasure_mono _ (t := {x | QueryLog.hasCollision x.2} ∪
-                {x | FreshHit p.2 x.2 (r.mentioned p.2 p.1.1)}) ?_
+                {x | FreshHit p.2 x.2 (D p.2 p.1.1)}) ?_
           _ ≤ _ := MeasureTheory.measure_union_le _ _
           _ = A p + B p := by
             congr 1
             · convert og_logs (op p.1.2) (fun claim => vm.verify p.1.1 claim) _ p.2
                 (fun l => QueryLog.hasCollision l) using 2
             · convert og_logs (op p.1.2) (fun claim => vm.verify p.1.1 claim) _ p.2
-                (fun l => FreshHit p.2 l (r.mentioned p.2 p.1.1)) using 2
+                (fun l => FreshHit p.2 l (D p.2 p.1.1)) using 2
         rintro x ⟨hx, hsupp⟩
         simp only [Set.mem_preimage, Set.mem_singleton_iff] at hx
         obtain ⟨hev, hpre⟩ := AdaptiveComp.evalLog_of_run _ p.2 x hsupp
@@ -868,10 +881,10 @@ theorem extractable_rom_canonical_tight (r : RomConfig κ) (n : Nat) (H₀ : Lis
         obtain ⟨ok, hok, hev⟩ := hev
         rw [AdaptiveComp.evalLog_pure, opt_pure_eq, Bool.and_eq_true, decide_eq_true_eq] at hev
         obtain ⟨rfl, ix, hix, hne⟩ := hev
-        exact extract_consistent_or_bad r n hsuf hpre hok (mem_zip_val hix) (Ne.symm hne)
+        exact h _ _ _ _ hsuf hpre hok ix hix hne
     _ = ∑' p, (cp.run QueryLog.empty) p * A p + ∑' p, (cp.run QueryLog.empty) p * B p := by
         simp_rw [mul_add]; exact ENNReal.tsum_add
-    _ ≤ (q : ℝ≥0∞) * (q - 1) / 2 ^ (κ + 1) + ((q * (r.capWidth + q * r.maxArity) : ℕ) : ℝ≥0∞) / 2 ^ κ := by
+    _ ≤ (q : ℝ≥0∞) * (q - 1) / 2 ^ (κ + 1) + ((q * (c + q * M) : ℕ) : ℝ≥0∞) / 2 ^ κ := by
         gcongr
         · have hG := coupling_trace_le_collisionBound _ q hbud
           refine le_of_eq_of_le ?_ hG
@@ -882,20 +895,17 @@ theorem extractable_rom_canonical_tight (r : RomConfig κ) (n : Nat) (H₀ : Lis
             rw [Fintype.card_congr (Equiv.vectorEquivFin Bool κ), Fintype.card_fun,
               Fintype.card_fin, Fintype.card_bool]
           calc ∑' p, (cp.run QueryLog.empty) p * B p
-              ≤ ∑' p, (cp.run QueryLog.empty) p *
-                  (((q * (r.capWidth + q * r.maxArity) : ℕ) : ℝ≥0∞) / 2 ^ κ) := by
+              ≤ ∑' p, (cp.run QueryLog.empty) p * (((q * (c + q * M) : ℕ) : ℝ≥0∞) / 2 ^ κ) := by
                 refine ENNReal.tsum_le_tsum fun p => ?_
                 by_cases hp : p ∈ (cp.run QueryLog.empty).support
                 · refine mul_le_mul_right ?_ _
-                  have hb := run_freshHit_le p.2 (r.mentioned p.2 p.1.1) q (G2 p.1) p.2 (fun _ _ h => h)
+                  have hb := run_freshHit_le p.2 (D p.2 p.1.1) q (G2 p.1) p.2 (fun _ _ h => h)
                     (fun ⟨x, d, h0, h1, _⟩ => by rw [h0] at h1; cases h1) ?_
                   · refine hb.trans ?_
                     rw [hcard, Nat.cast_pow, Nat.cast_ofNat, ← Nat.cast_mul]
-                    have hm := r.mentioned_card p.2 p.1.1
-                    have H : (q - p.2.length) * (r.mentioned p.2 p.1.1).card ≤
-                        q * (r.capWidth + q * r.maxArity) := by
+                    have H : (q - p.2.length) * (D p.2 p.1.1).card ≤ q * (c + q * M) := by
                       rcases le_or_gt p.2.length q with hl | hl
-                      · exact Nat.mul_le_mul (Nat.sub_le _ _) (hm.trans (Nat.add_le_add_left
+                      · exact Nat.mul_le_mul (Nat.sub_le _ _) ((hD _ _).trans (Nat.add_le_add_left
                           (Nat.mul_le_mul_right _ hl) _))
                       · rw [Nat.sub_eq_zero_of_le hl.le, zero_mul]; exact Nat.zero_le _
                     exact ENNReal.div_le_div_right (by exact_mod_cast H) _
@@ -906,6 +916,13 @@ theorem extractable_rom_canonical_tight (r : RomConfig κ) (n : Nat) (H₀ : Lis
                     exact ⟨p, hp, hy⟩
                 · rw [(PMF.apply_eq_zero_iff _ _).mpr hp, zero_mul, zero_mul]
             _ = _ := by rw [ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
+
+theorem extractable_rom_canonical_tight (r : RomConfig κ) (n : Nat) (H₀ : List UInt8 → Digest κ) (q : Nat) :
+    Extractable (romVerifier r n H₀) q
+      ((q : ℝ≥0∞) * (q - 1) / 2 ^ (κ + 1) + ((q * (r.capWidth + q * r.maxArity) : ℕ) : ℝ≥0∞) / 2 ^ κ) :=
+  extractable_of_collision_or_freshHit _ q _ _ (r.extract n) r.mentioned r.mentioned_card
+    fun _ _ _ _ hsuf hpre hok _ hix hne =>
+      extract_consistent_or_bad r n hsuf hpre hok (mem_zip_val hix) (Ne.symm hne)
 
 theorem extract_bound_le (κ q c M : Nat) :
     (q : ℝ≥0∞) * (q - 1) / 2 ^ (κ + 1) + ((q * (c + q * M) : ℕ) : ℝ≥0∞) / 2 ^ κ ≤
