@@ -11,11 +11,13 @@ import VectorCommitment.Instances.ArkMc.Oracle
 import VectorCommitment.Instances.ArkMc.RomVerify
 import VectorCommitment.Instances.ArkMc.BindingRom
 import VectorCommitment.Instances.ArkMc.Extract
-import VectorCommitment.Instances.ArkMc.Implements
 import VectorCommitment.Instances.ArkMc.Privacy
 import VectorCommitment.Instances.ArkMc.Equivocation
 import VectorCommitment.Instances.ArkMc.CoinsCounter
 import VectorCommitment.Instances.ArkMc.FitCounter
+import VectorCommitment.Instances.ArkMc.BasedRom
+import VectorCommitment.Instances.ArkMc.ExtractBased
+import VectorCommitment.Instances.ArkMc.Implements
 
 /-! # ark-mc's Merkle construction in the vector-commitment contract
 

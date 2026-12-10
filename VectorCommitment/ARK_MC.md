@@ -90,31 +90,21 @@ ark-mc's shipped hashers satisfy):
 - The book's `q + 2L` queries are counted as one budget `q` of distinct oracle
   inputs over the whole experiment, as the contract's `PositionBinding` does.
 
-## What the contract assumes
+## ark-mc implements the contract
 
-Taken together, the properties hold in the **programmable random oracle
-model**. Only equivocation needs the oracle to be programmable; without it,
-the rest hold in the ordinary random oracle model. Binding and completeness
-alone need only a collision-resistant hash.
+The contract is `VCContract.NonHiding` / `VCContract.Hiding` in
+[Contract.lean](Contract.lean); [CONTRACT.md](CONTRACT.md) says what each
+property means and relies on. ark-mc implements it in
+[Instances/ArkMc/Implements.lean](Instances/ArkMc/Implements.lean):
 
-| Contract | Assumption |
-|---|---|
-| All properties | programmable random oracle |
-| All but equivocation | random oracle |
-| Completeness and position binding | collision-resistant hash |
+| Theorem | Trees | Contract | Errors |
+|---|---|---|---|
+| `arkMc_implements_non_hiding` | unsalted, every valid configuration | `NonHiding` | binding q(q−1)/2^(κ+1); extraction (q + capWidth)²(maxArity + 1)/2^κ |
+| `arkMc_implements_hiding` | salted, every valid configuration | `Hiding` | binding q(q−1)/2^(κ+1); extraction q(q−1)/2^(κ+1) + q(capWidth + q·maxArity + n)/2^κ; hiding and equivocation n·q/2^s + V·q/2^κ |
 
-| Property | Needs | Why |
-|---|---|---|
-| Completeness | nothing | It holds for any hash function. |
-| Position binding | collision resistance | `colliding_paths` shows that two accepted openings that disagree contain a hash collision. That is an ordinary reduction, with no random oracle. The q(q−1)/2^(κ+1) bound is the same fact computed in the random oracle model. |
-| Extractability, multi-extractability | random oracle | The extractor rebuilds the message from the list of hash queries the adversary made (`E : QueryLog → …`). A collision-resistant hash gives it nothing to read, so this cannot follow from collision resistance. |
-| Hiding | random oracle | Each leaf is the hash of its symbol with a secret salt. Its digest looks uniformly random only if the hash behaves like a random function, which is more than collision resistance gives. |
-| Equivocation | programmable random oracle | The simulator must choose hash answers. Without that it is false (proved). |
-
-The collision-resistance row is stated in Lean as an explicit reduction
-(an accepted conflict yields a collision of a level hasher, and
-`Encoding.lean` turns that into a collision of the byte hash), not as a
-computational game: the contract has no collision-resistance game.
+Both use the canonical verifier (note 1). The hiding theorem also assumes
+`hcoins` and `hfit` (note 3). `#print axioms` on both shows only `propext`,
+`Classical.choice` and `Quot.sound`.
 
 ## Status of the book's properties
 
@@ -129,9 +119,9 @@ and `Quot.sound`. `lake build VectorCommitment` passes.
 | Injective byte encoding (l. 672) | `Encoding.lean`: `Sep.bytes_inj`, `sha256Vertex_inj`, `sha256Leaf_inj`, `blake3Message_inj_children`, `sha256Level_collision`, `blake3Level_collision` | nothing | Proved, under `Sep.Fits` (fields fit their byte widths) |
 | Completeness (l. 768) | `complete`, `contract_complete`, `complete_based`, `hidingComplete` | nothing | Proved, for valid configurations |
 | Colliding paths (l. 800) | `Binding.lean`: `colliding_paths`, `no_conflict`; `Based.lean`: `colliding_paths_based`; `BindingRom.lean`: `log_colliding_paths` (collision in the oracle log) | collision resistance | Proved |
-| Binding, ROM bound (l. 832) | `BindingRom.lean`: `binding_rom_canonical`, error q(q−1)/2^(κ+1) | random oracle | Proved for the canonical verifier (1) |
+| Binding, ROM bound (l. 832) | `BindingRom.lean`: `binding_rom_canonical`; salted trees: `BasedRom.lean`: `binding_rom_based`; error q(q−1)/2^(κ+1) for both | random oracle | Proved for the canonical verifier (1) |
 | Binding of an honest commitment (l. 864) | `Security.lean`: `honest_binding` (deterministic); `BindingRom.lean`: `honest_binding_rom`, error q(q−1)/2^(κ+1) | collision resistance (deterministic); random oracle (bound) | Proved (1) |
-| Extractability (l. 911) | `Extract.lean`: `RomConfig.extract` (the extractor), `extractable_rom_canonical` (error (q+capWidth)²(maxArity+1)/2^κ), `extractable_rom_canonical_tight` (q(q−1)/2^(κ+1) + q(capWidth + q·maxArity)/2^κ) | random oracle | Proved for the canonical verifier (1) |
+| Extractability (l. 911) | `Extract.lean`: `RomConfig.extract` (the extractor), `extractable_rom_canonical` (error (q+capWidth)²(maxArity+1)/2^κ), `extractable_rom_canonical_tight` (q(q−1)/2^(κ+1) + q(capWidth + q·maxArity)/2^κ); salted trees: `ExtractBased.lean`: `RomConfig.extractBased`, `extractable_rom_based` (q(q−1)/2^(κ+1) + q(capWidth + q·maxArity + n)/2^κ) | random oracle | Proved for the canonical verifier (1) |
 | Consistency with the extracted tree (claim, l. 949) | `Extract.lean`: `extract_consistent` (claimed values = extracted values), `extract_opening` (accepted proof = opening of the extracted trapdoor) | random oracle | Proved (2) |
 | Multi-extractability (l. 981, l. 997) | `Security.lean`: `multi_extractable_rom`; `Extract.lean`: `multi_extractable_rom_canonical` | random oracle | Proved |
 | Cap hiding (l. 1026), cap + opening hiding (l. 1068) | `Privacy.lean`: `privacy_rom'` (contract `SelectiveOpeningPrivacy`, error n·q/2^s + V·q/2^κ; the empty batch is the cap-only case) | random oracle | Proved, with two added hypotheses, each shown necessary (3) |
@@ -140,7 +130,7 @@ and `Quot.sound`. `lake build VectorCommitment` passes.
 Notes on statements that differ from a first reading of the book:
 
 1. **Canonical verifier.** The ROM bounds are stated for `romVerifier`
-   (`RomVerify.lean`), whose every level hash is one oracle query of exactly the
+   (`RomVerify.lean`) and, for salted trees, `romVerifierBased` (`BasedRom.lean`), whose every level hash is one oracle query of exactly the
    hashed bytes. The contract's `VerifierModel.faithful` fixes a verifier's
    verdict under every oracle but not which points it queries; the proofs read
    the hashed inputs from the query log. Whether the bounds hold for every
