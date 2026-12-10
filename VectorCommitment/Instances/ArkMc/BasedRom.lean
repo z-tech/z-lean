@@ -247,22 +247,7 @@ theorem binding_rom_based (r : RomConfig κ) (n : Nat) (saltBytes : List.Vector 
     (fixed : List.Vector Bool s) (H₀ : List UInt8 → Digest κ) (q : Nat) :
     PositionBinding (romVerifierBased (m := m) r n saltBytes fixed H₀) q
       ((q : ℝ≥0∞) * (q - 1) / 2 ^ (κ + 1)) := by
-  classical
-  intro attack hbud
-  refine le_trans (toOuterMeasure_true_le _ {p | QueryLog.hasCollision p.2} ?_)
-    (coupling_trace_le_collisionBound _ q hbud)
-  rintro ⟨v, L⟩ hp hv
-  simp only at hv
-  subst hv
-  have h := (AdaptiveComp.evalLog_of_run _ _ _ hp).1
-  simp only at h
-  simp only [bindingGame, AdaptiveComp.evalLog_bind] at h
-  change (AdaptiveComp.evalLog L attack).bind (fun b =>
-    (AdaptiveComp.evalLog L ((romVerifierBased r n saltBytes fixed H₀).verify b.cm b.first)).bind fun f =>
-    (AdaptiveComp.evalLog L ((romVerifierBased r n saltBytes fixed H₀).verify b.cm b.second)).bind fun s =>
-    some (f && s && decide (b.first.disagrees b.second))) = some true at h
-  simp only [Option.bind_eq_some_iff, Option.some.injEq, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨b, _, f, hf, s, hs, ⟨rfl, rfl⟩, hd⟩ := h
+  refine positionBinding_of_log_collision _ q fun L b hf hs hd => ?_
   simp only [romVerifierBased, evalLog_romCheckBasedM] at hf hs
   obtain ⟨i, x, y, hx, hy, hxy⟩ := hd
   exact log_colliding_paths_based r n saltBytes L b.cm hf hs (mem_zip_val hx) (mem_zip_val hy) hxy

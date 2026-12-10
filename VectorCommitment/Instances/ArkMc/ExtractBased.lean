@@ -112,79 +112,11 @@ theorem extractable_rom_based (r : RomConfig κ) (n : Nat) (saltBytes : List.Vec
     Extractable (romVerifierBased (m := m) r n saltBytes fixed H₀) q
       ((q : ℝ≥0∞) * (q - 1) / 2 ^ (κ + 1) +
         ((q * (r.capWidth + q * r.maxArity + n) : ℕ) : ℝ≥0∞) / 2 ^ κ) := by
-  classical
-  refine ⟨r.extractBased n saltBytes, fun S cp op hbud => ?_⟩
-  unfold extractionGame
-  set vm := romVerifierBased (m := m) r n saltBytes fixed H₀ with hvm
-  let G2 : (List (Digest κ) × S) → AdaptiveComp (byteOracle κ) Bool :=
-    fun v => op v.2 >>= fun claim => vm.verify v.1 claim
-  let A : (List (Digest κ) × S) × QueryLog (byteOracle κ) → ℝ≥0∞ :=
-    fun p => ((G2 p.1).run p.2).toOuterMeasure {x | QueryLog.hasCollision x.2}
-  let B : (List (Digest κ) × S) × QueryLog (byteOracle κ) → ℝ≥0∞ :=
-    fun p => ((G2 p.1).run p.2).toOuterMeasure {x | FreshHit p.2 x.2 (r.mentionedBased n p.2 p.1.1)}
-  rw [PMF.bind_apply]
-  calc ∑' p, (cp.run QueryLog.empty) p * _
-      ≤ ∑' p, (cp.run QueryLog.empty) p * (A p + B p) := by
-        refine ENNReal.tsum_le_tsum fun p => mul_le_mul_right ?_ _
-        rw [← PMF.toOuterMeasure_apply_singleton, PMF.toOuterMeasure_map_apply]
-        calc _ ≤ _ := PMF.toOuterMeasure_mono _ (t := {x | QueryLog.hasCollision x.2} ∪
-                {x | FreshHit p.2 x.2 (r.mentionedBased n p.2 p.1.1)}) ?_
-          _ ≤ _ := MeasureTheory.measure_union_le _ _
-          _ = A p + B p := by
-            congr 1
-            · convert og_logs (op p.1.2) (fun claim => vm.verify p.1.1 claim) _ p.2
-                (fun l => QueryLog.hasCollision l) using 2
-            · convert og_logs (op p.1.2) (fun claim => vm.verify p.1.1 claim) _ p.2
-                (fun l => FreshHit p.2 l (r.mentionedBased n p.2 p.1.1)) using 2
-        rintro x ⟨hx, hsupp⟩
-        simp only [Set.mem_preimage, Set.mem_singleton_iff] at hx
-        obtain ⟨hev, hpre⟩ := AdaptiveComp.evalLog_of_run _ p.2 x hsupp
-        have hsuf := run_suffix _ p.2 x hsupp
-        rw [hx, AdaptiveComp.evalLog_bind, opt_bind_eq_some] at hev
-        obtain ⟨cl, _, hev⟩ := hev
-        rw [AdaptiveComp.evalLog_bind, opt_bind_eq_some] at hev
-        obtain ⟨ok, hok, hev⟩ := hev
-        rw [AdaptiveComp.evalLog_pure, opt_pure_eq, Bool.and_eq_true, decide_eq_true_eq] at hev
-        obtain ⟨rfl, ix, hix, hne⟩ := hev
-        simp only [hvm, romVerifierBased, evalLog_romCheckBasedM] at hok
-        exact extract_based_consistent_or_bad r n saltBytes hsuf hpre hok (mem_zip_val hix) (Ne.symm hne)
-    _ = ∑' p, (cp.run QueryLog.empty) p * A p + ∑' p, (cp.run QueryLog.empty) p * B p := by
-        simp_rw [mul_add]; exact ENNReal.tsum_add
-    _ ≤ (q : ℝ≥0∞) * (q - 1) / 2 ^ (κ + 1) +
-          ((q * (r.capWidth + q * r.maxArity + n) : ℕ) : ℝ≥0∞) / 2 ^ κ := by
-        gcongr
-        · have hG := coupling_trace_le_collisionBound _ q hbud
-          refine le_of_eq_of_le ?_ hG
-          change _ = ((cp.bind fun p => op p.2 >>= fun claim => vm.verify p.1 claim).run _).toOuterMeasure _
-          rw [AdaptiveComp.run_bind, PMF.toOuterMeasure_bind_apply]
-        · have hcard : Fintype.card (byteOracle κ).Range = 2 ^ κ := by
-            show Fintype.card (List.Vector Bool κ) = 2 ^ κ
-            rw [Fintype.card_congr (Equiv.vectorEquivFin Bool κ), Fintype.card_fun,
-              Fintype.card_fin, Fintype.card_bool]
-          calc ∑' p, (cp.run QueryLog.empty) p * B p
-              ≤ ∑' p, (cp.run QueryLog.empty) p *
-                  (((q * (r.capWidth + q * r.maxArity + n) : ℕ) : ℝ≥0∞) / 2 ^ κ) := by
-                refine ENNReal.tsum_le_tsum fun p => ?_
-                by_cases hp : p ∈ (cp.run QueryLog.empty).support
-                · refine mul_le_mul_right ?_ _
-                  have hb := run_freshHit_le p.2 (r.mentionedBased n p.2 p.1.1) q (G2 p.1) p.2
-                    (fun _ _ h => h) (fun ⟨x, d, h0, h1, _⟩ => by rw [h0] at h1; cases h1) ?_
-                  · refine hb.trans ?_
-                    rw [hcard, Nat.cast_pow, Nat.cast_ofNat, ← Nat.cast_mul]
-                    have hm := r.mentionedBased_card n p.2 p.1.1
-                    have H : (q - p.2.length) * (r.mentionedBased n p.2 p.1.1).card ≤
-                        q * (r.capWidth + q * r.maxArity + n) := by
-                      rcases le_or_gt p.2.length q with hl | hl
-                      · exact Nat.mul_le_mul (Nat.sub_le _ _) (hm.trans (Nat.add_le_add_right
-                          (Nat.add_le_add_left (Nat.mul_le_mul_right _ hl) _) _))
-                      · rw [Nat.sub_eq_zero_of_le hl.le, zero_mul]; exact Nat.zero_le _
-                    exact ENNReal.div_le_div_right (by exact_mod_cast H) _
-                  · intro y hy
-                    apply hbud
-                    change y ∈ ((cp.bind fun p => op p.2 >>= fun claim => vm.verify p.1 claim).run _).support
-                    rw [AdaptiveComp.run_bind, PMF.mem_support_bind_iff]
-                    exact ⟨p, hp, hy⟩
-                · rw [(PMF.apply_eq_zero_iff _ _).mpr hp, zero_mul, zero_mul]
-            _ = _ := by rw [ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
+  rw [Nat.add_right_comm r.capWidth]
+  refine extractable_of_collision_or_freshHit _ q (r.capWidth + n) _ (r.extractBased n saltBytes)
+    (r.mentionedBased n) (fun L cm => (r.mentionedBased_card n L cm).trans (by omega))
+    fun _ _ _ _ hsuf hpre hok ix hix hne => ?_
+  simp only [romVerifierBased, evalLog_romCheckBasedM] at hok
+  exact extract_based_consistent_or_bad r n saltBytes hsuf hpre hok (mem_zip_val hix) (Ne.symm hne)
 
 end ArkMc
