@@ -54,4 +54,4 @@ What is not proved:
 
 `VectorCommitment` contains no `sorry`. `native_decide` is used only in `Tests/`.
 
-CI builds the whole library (`lake build VectorCommitment`). It does not yet scan it for `sorry`.
+CI builds the whole library (`lake build VectorCommitment`) and fails on `sorry`, `axiom` or `native_decide` in `Contract.lean`, `Contract/` or `Instances/`.
