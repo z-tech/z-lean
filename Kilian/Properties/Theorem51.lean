@@ -17,11 +17,11 @@ Statement of the main soundness theorem from
 ## The theorem
 
 For a PCP `P` with soundness error `ε_PCP(n)` and proof length `ℓ(n)`,
-and a vector commitment `V` with position-binding error `ε_VC(κ, q)`,
-Kilian's compiled 3-message argument satisfies, for every adversary `A`
-and every `ε > 0`:
+and a vector commitment `V` whose position-binding failure in the
+experiment is at most `εVC`, Kilian's compiled 3-message argument
+satisfies, for every adversary `A` and every `ε > 0`:
 
-  argumentError A pp vk n ≤ ε_PCP(n) + ε_VC(κ, q) + ε.
+  argumentError A pp vk n ≤ ε_PCP(n) + εVC + ε.
 
 The `argumentError` quantity is defined in
 [`Kilian/Properties/Adversary.lean`](Adversary.lean) as the probability
@@ -40,13 +40,13 @@ verifier accepts.
 
 2. **Lemma 5.3** (the technical core). Bound the probability of the bad
    event `B = {Π̃ rejects ∧ argument accepts ∧ VC openings check}` by
-   `ε_VC(κ, q) + ε`. Two subcases:
+   `εVC + ε`. Two subcases:
 
    * **`q ∈ Q ∩ Q̃` with disagreeing answers.** The argument prover
      and the reductor's witness disagree on the value at some queried
      position both of them sampled. The disagreement, together with
      both openings checking under `V.check`, is a position-binding
-     break — bounded by `bindingError κ q` via `[HasPositionBinding V]`.
+     break — bounded by `εVC`, the hypothesis `h_case1`.
 
    * **`q ∈ Q \ Q̃`** (the verifier queried a position the reductor
      never saw). Bounded by `ℓ/N = ε` via the elementary inequality
@@ -65,19 +65,19 @@ verifier accepts.
 
 The theorem is fully proved (no `sorry`, no extra axioms beyond
 `propext`, `Classical.choice`, `Quot.sound` — the standard Mathlib
-foundation). It binds abstractly on `[HasPositionBinding V]` and
-`[HasSoundness P]`, so the `bindingError` and `soundnessError`
-summands are *real values* the moment concrete model instances are
-plugged in.
+foundation). It binds abstractly on `[HasSoundness P]`, which sources
+`soundnessError`. The binding summand `εVC` comes from the hypothesis
+`h_case1`; no commitment scheme in this repository proves it.
 
 ## What the theorem assumes
 
-In addition to the typeclasses, `kilian_soundness` takes three narrow
+In addition to the typeclasses, `kilian_soundness` takes four narrow
 hypotheses that abstract the "real cryptographic content" of the
 analysis. A concrete instantiation must discharge each:
 
 | Hypothesis        | What it says                                          | How to discharge                                                                              |
 |-------------------|-------------------------------------------------------|-----------------------------------------------------------------------------------------------|
+| `h_case1`         | The adversary's answer disagrees with the reductor's string at a covered position with probability at most `εVC`. | A position-binding argument for the concrete commitment inside `Lemma53.experiment`; no scheme here proves it. |
 | `hwf`             | `verifyTranscript` rejects length-mismatched replies. | Inspect the concrete `verifyTranscript`; this holds for any verifier that gates on length.   |
 | `h_queries_bound` | `PCPSystem.verifierQueries` only produces indices in `[ℓ]`.  | Follows from the concrete PCP's `proofLength`-bounded query function.                  |
 | `h_per_pos`       | Per-position missing-probability is at most `1/N`.   | Standard probability: independence of `ρ` and `rhos`, i.i.d. `rhos`, plus the elementary inequality `δ(1-δ)^N ≤ 1/N` proved in [`PCP/Probability.lean`](../../PCP/Probability.lean). |
@@ -86,27 +86,19 @@ These hypotheses *exist* because the abstract experiment is parameterised
 on an arbitrary `rhosDist : PMF (List (Randomness P))`; the bounds only
 hold when `rhosDist` is the N-fold i.i.d. of `randomnessDist`, which the
 caller asserts via `h_per_pos`.
-
-The position-binding side is similarly model-neutral: `bound_case1`
-discharges via `HasPositionBinding.bindingError_lifts` (a typeclass
-field that lifts position-binding to joint distributions; see the field's
-docstring for the design rationale).
 -/
 
 open MeasureTheory
 
--- Same rationale as in `Lemma53.lean`: the section's
--- `[HasPositionBinding V]` instance is needed by `kilian_soundness`
--- (which invokes `bound_case1`'s closure transitively) but not by every
--- sub-lemma in this file. Disable the unused-section-vars linter rather
--- than splitting the section.
+-- Same rationale as in `Lemma53.lean`: the section's `[HasSoundness P]`
+-- instance is not needed by every sub-lemma in this file. Disable the
+-- unused-section-vars linter rather than splitting the section.
 set_option linter.unusedSectionVars false
 
 namespace Kilian
 
 variable {P V : Type} [PCPSystem P] [Inhabited (PCPSystem.Alphabet P)]
-  [HasSoundness P] [VectorCommitment V] [HasPositionBinding V]
-  [KilianCompatible P V] {spec : OracleSpec}
+  [HasSoundness P] [VectorCommitment V] [KilianCompatible P V] {spec : OracleSpec}
 
 /-! ## Sub-lemmas of the total-probability decomposition.
 
@@ -121,10 +113,9 @@ decomposition:
   on `Π̃` plus `HasSoundness.soundnessError_mono` to lift the per-x
   bound to `soundnessError n` when the statement size is `≤ n`.
 * `Lemma53.lemma53` — the "PCP rejects on Π̃" half is bounded by
-  `ε_VC + ε`. Lives in [`Lemma53.lean`](Lemma53.lean); decomposes
-  further into `bound_case1` (binding via `bindingError_lifts`) and
-  `bound_case2` (missing-positions via union bound + per-position
-  hypothesis).
+  `εVC + ε`. Lives in [`Lemma53.lean`](Lemma53.lean); decomposes
+  further into the hypothesis `h_case1` (binding) and `bound_case2`
+  (missing positions via union bound + per-position hypothesis).
 -/
 
 /-- The PCP-acceptance half of the total-probability split: probability
@@ -415,22 +406,25 @@ theorem bound_pcp_case
 /-- **Theorem 5.1 of [eprint 2024/1434].**
 
     Kilian's compiled argument from a PCP `P` and a vector commitment
-    `V` has soundness error bounded by `ε_PCP(n) + ε_VC(κ, q) + ε`
-    for every statement-size bound `n`, VC security parameter `κ`,
-    VC adversary budget `q`, and slack `ε > 0`.
+    `V` has soundness error bounded by `ε_PCP(n) + εVC + ε` for every
+    statement-size bound `n` and slack `ε > 0`.
 
-    The bound binds on `[HasPositionBinding V]` (sources `ε_VC`) and
-    `[HasSoundness P]` (sources `ε_PCP`) abstractly, so each summand is
-    a real model-instantiated value (ROM, standard-model CR, …) at the
-    use site.
+    `ε_PCP` comes from `[HasSoundness P]`. `εVC` comes from the
+    hypothesis `h_case1`, which bounds the probability of
+    `Lemma53.disagreeingAnswers` in `Lemma53.experiment`; no commitment
+    scheme in this repository proves it.
 
     Proof: total-probability decomposition (`argumentError_split`),
     then bound each half by `bound_pcp_case` and `Lemma53.lemma53`.
 
     ## Hypotheses (the "narrow assumptions")
 
-    Beyond the typeclasses, three explicit hypotheses package the real
+    Beyond the typeclasses, explicit hypotheses package the real
     cryptographic content that the abstract theorem can't see:
+
+    * `h_case1` — the binding bound: the probability that the
+      adversary's answer disagrees with the reductor's string at a
+      covered position is at most `εVC`.
 
     * `h_eps : ε = ℓ / N` — pins the slack `ε` to the reductor's
       `N`-sample budget. Caller chooses `N := ⌈ℓ/ε⌉` for a given target
@@ -454,7 +448,7 @@ theorem bound_pcp_case
       [`PCP.Probability.delta_compl_pow_le`](../../PCP/Probability.lean))
       closes it.
 
-    All four are *standard* assumptions about a deployed PCP+VC stack;
+    All are *standard* assumptions about a deployed PCP+VC stack;
     the abstract theorem makes them explicit. When instantiating
     `kilian_soundness` for a concrete `(PCPSystem, VectorCommitment)`
     pair plus a concrete `rhosDist`, the caller discharges them. -/
@@ -462,8 +456,11 @@ theorem kilian_soundness
     (A : Adversary P V spec)
     (pp : VectorCommitment.UniversalParams V)
     (vk : VectorCommitment.VerifierKey V)
-    (κ q n ℓ N : ℕ) (ε : ENNReal)
+    (n ℓ N : ℕ) (ε : ENNReal)
     (rhosDist : PMF (List (PCPSystem.Randomness P)))
+    (εVC : ENNReal)
+    (h_case1 : (Lemma53.experiment A pp vk ℓ rhosDist).toOuterMeasure
+        {e | Lemma53.disagreeingAnswers (P := P) (V := V) vk e} ≤ εVC)
     (h_eps : ε = (ℓ : ENNReal) / (N : ENNReal))
     (hwf : WellFormedVerifier (P := P) (V := V) vk)
     (h_queries_bound : ∀ (x : PCPSystem.Statement P)
@@ -477,7 +474,7 @@ theorem kilian_soundness
         ≤ (1 : ENNReal) / N) :
     Lemma53.argumentError A pp vk n ℓ rhosDist ≤
       HasSoundness.soundnessError (P := P) n +
-      HasPositionBinding.bindingError (V := V) κ q + ε := by
+      εVC + ε := by
   calc Lemma53.argumentError A pp vk n ℓ rhosDist
       ≤ (Lemma53.experiment A pp vk ℓ rhosDist).toOuterMeasure
             {e | pcpAcceptsEvent vk n e}
@@ -485,13 +482,13 @@ theorem kilian_soundness
             {e | Lemma53.isBad vk e} := by
           exact argumentError_split A pp vk n ℓ rhosDist hwf
     _ ≤ HasSoundness.soundnessError (P := P) n
-        + (HasPositionBinding.bindingError (V := V) κ q + ε) := by
+        + (εVC + ε) := by
           exact add_le_add
             (bound_pcp_case A pp vk n ℓ rhosDist)
-            (Lemma53.lemma53 A pp vk ℓ N rhosDist κ q ε h_eps
+            (Lemma53.lemma53 A pp vk ℓ N rhosDist ε εVC h_case1 h_eps
               h_queries_bound h_per_pos)
     _ = HasSoundness.soundnessError (P := P) n
-        + HasPositionBinding.bindingError (V := V) κ q + ε := by
+        + εVC + ε := by
           rw [add_assoc]
 
 end Kilian
