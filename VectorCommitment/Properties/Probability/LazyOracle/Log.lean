@@ -282,11 +282,7 @@ theorem toOuterMeasure_eq_map (μ : PMF (α × QueryLog σ)) (P : QueryLog σ �
 theorem toOuterMeasure_logs_eq {μ : PMF (α × QueryLog σ)} {ν : PMF (β × QueryLog σ)}
     (h : μ.map Prod.snd = ν.map Prod.snd) (P : QueryLog σ → Prop) :
     μ.toOuterMeasure {x | P x.2} = ν.toOuterMeasure {x | P x.2} := by
-  have e1 : μ.toOuterMeasure {x | P x.2} = (μ.map Prod.snd).toOuterMeasure {l | P l} := by
-    rw [PMF.toOuterMeasure_map_apply]; rfl
-  have e2 : ν.toOuterMeasure {x | P x.2} = (ν.map Prod.snd).toOuterMeasure {l | P l} := by
-    rw [PMF.toOuterMeasure_map_apply]; rfl
-  rw [e1, e2, h]
+  rw [toOuterMeasure_eq_map, toOuterMeasure_eq_map, h]
 
 theorem og_logs (X : AdaptiveComp σ α) (f : α → AdaptiveComp σ Bool) (g : α → Bool → Bool)
     (L : QueryLog σ) (P : QueryLog σ → Prop) :
