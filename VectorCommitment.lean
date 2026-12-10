@@ -1,6 +1,5 @@
 import VectorCommitment.Src
 import VectorCommitment.Properties
-import VectorCommitment.Tests
 import VectorCommitment.Contract
 import VectorCommitment.Contract.Lemmas
 import VectorCommitment.Instances.SeparatedForestContract

@@ -92,6 +92,8 @@ jobs:
           print("Clean: no sorry, axiom or native_decide in VectorCommitment/Contract* or Instances/.")
           PY
       - uses: leanprover/lean-action@v1
+      - name: VectorCommitment, its tests, and Kilian
+        run: lake build VectorCommitment VectorCommitmentTests Kilian
       - name: Stage layer, its example clients, axiom audit and dead-code gate
         run: |
           lake build IOPKnowledgeStage IOPKnowledgeStageExamples

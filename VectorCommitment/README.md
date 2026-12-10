@@ -31,7 +31,7 @@ import VectorCommitment
 | [`Instances/ArkMc/`](Instances/ArkMc/) | ark-mc: the construction and its proof that it implements the contract. See [`ARK_MC.md`](ARK_MC.md) |
 | [`Instances/`](Instances/) | The separated forest as a contract instance, and its byte sizes |
 | [`Properties/`](Properties/) | The random-oracle model and its adaptive collision bound, the lazy random-oracle library (`LazyOracle/`), and the separated forest's path lemma |
-| [`Tests/`](Tests/) | `native_decide` tests of the separated forest, including a BLAKE3 fixture |
+| [`Tests/`](Tests/) | `native_decide` tests of the separated forest, including a BLAKE3 fixture. A separate Lake library, `VectorCommitmentTests`, not imported by `VectorCommitment` |
 
 ## Status
 
@@ -52,6 +52,6 @@ What is not proved:
   (`hidingComplete_iff`), not proved. Binding, extraction, hiding and equivocation are open.
 - **`HasPositionBinding`.** No scheme in this library has an instance.
 
-`VectorCommitment` contains no `sorry`. `native_decide` is used only in `Tests/`.
+`VectorCommitment` contains no `sorry` and no `native_decide`; the `native_decide` tests are in the separate library `VectorCommitmentTests`.
 
-CI builds the whole library (`lake build VectorCommitment`) and fails on `sorry`, `axiom` or `native_decide` in `Contract.lean`, `Contract/` or `Instances/`.
+CI builds the library, its tests and Kilian (`lake build VectorCommitment VectorCommitmentTests Kilian`) and fails on `sorry`, `axiom` or `native_decide` in `Contract.lean`, `Contract/` or `Instances/`.
