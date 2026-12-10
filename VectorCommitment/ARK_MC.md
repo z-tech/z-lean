@@ -92,21 +92,51 @@ ark-mc's shipped hashers satisfy):
 
 ## Status of the book's properties
 
-All files are in `Instances/ArkMc/`. "Proved" means no `sorry` in the
-declaration or anything it uses. `lake build VectorCommitment` passes.
+All files are in `Instances/ArkMc/`. Every entry below is proved: there is no
+`sorry`, `axiom` or `native_decide` anywhere in `Instances/ArkMc`, and
+`#print axioms` on the main theorems shows only `propext`, `Classical.choice`
+and `Quot.sound`. `lake build VectorCommitment` passes.
 
 | Book property (textbook_chapter_draft.tex) | Lean | Status |
 |---|---|---|
-| Placement validity (Lemma, l. 348) | `Placement.lean`: `placement_validity` (with `chunks_length`, `nextWidth_close`, `nextWidth_promote`) | Proved. Levels listed bottom first as (arity, carry), top level closing, arities positive. |
-| Injective byte encoding (l. 672) | `Encoding.lean`: `Sep.bytes_length`, `Sep.bytes_inj`, `sha256Vertex_inj`, `sha256Leaf_inj`, `blake3Message_inj_children`, `sha256Level_collision`, `blake3Level_collision` | Proved, under `Sep.Fits` (n < 2^64, level < 2^16, index < 2^64, count < 2^8). |
-| Completeness (l. 768) | `Completeness.lean`: `complete`; `Contract.lean`: `contract_complete` (contract `Complete`); `Based.lean`: `complete_based`; `BasedContract.lean`: `hidingComplete` (contract `HidingComplete`) | Proved, for valid configurations (`Config.valid`). |
-| Colliding paths (l. 800) | `Binding.lean`: `colliding_paths`, `no_conflict`; `Based.lean`: `colliding_paths_based` | Proved. |
-| Binding, ROM bound (Lemma "MT is binding", l. 832) | `Security.lean`: `binding_rom` (bound q(q−1)/2^(κ+1)); `Contract.lean`: `fulfils_of_collisionFree` | `binding_rom`: **sorry**. Missing: a win puts two distinct colliding byte strings in the final query log (via `colliding_paths` and `Encoding.lean`), then `coupling_trace_le_collisionBound`. `fulfils_of_collisionFree`: proved under the assumption that no level hasher collides (vacuous for a real hash; the quantitative content is `colliding_paths`). |
-| Binding of an honest commitment (l. 864) | `Security.lean`: `honest_binding` | Deterministic core proved: an accepted opening of an honest commitment claims the message's values or yields a level collision. The probability bound then follows from the collision bound; not stated separately. |
-| Extractability (Lemma "MT is extractable", l. 911) | `Security.lean`: `extractionGame`, `Extractable`, `extractable_rom` | **sorry**. Missing: the extractor (descend the log by separators from the cap) and its analysis. Bound stated: (q + capWidth)²·(maxArity + 1)/2^κ, a conservative form of the book's O((q+V)²/2^λ). |
-| Consistency with the extracted tree (Claim, l. 949) | none | **Not stated**: it is about the book's extractor, which is not yet defined in Lean (see `extractable_rom`). |
-| Multi-extractability (l. 981) and across configurations (l. 997) | `Security.lean`: `multi_extractable_rom` | Proved from single-instance extractability by a union bound (two instances, the inductive step). So it inherits `extractable_rom`'s `sorry`. The `(pid, sid)` distinctness is needed only for the single statements to hold on a shared log, so it is not a hypothesis here. |
-| Cap hiding (l. 1026) and cap + opening hiding (l. 1068) | `Security.lean`: `privacy_rom` (contract `SelectiveOpeningPrivacy`; the empty batch is the cap-only case) | **sorry**. Missing: the simulator and the hybrids over hidden regions. Bound n·q/2^s + V·q/2^κ, with uniform salts (`huniform`). |
-| Equivocation (l. 1137) | `Security.lean`: `Equivocation`, `equivocation_rom` | **sorry**. Missing: the conditioned two-stage simulator and the hybrids of `privacy_rom`. |
+| Placement validity (l. 348) | `Placement.lean`: `placement_validity` | Proved |
+| Injective byte encoding (l. 672) | `Encoding.lean`: `Sep.bytes_inj`, `sha256Vertex_inj`, `sha256Leaf_inj`, `blake3Message_inj_children`, `sha256Level_collision`, `blake3Level_collision` | Proved, under `Sep.Fits` (fields fit their byte widths) |
+| Completeness (l. 768) | `complete`, `contract_complete`, `complete_based`, `hidingComplete` | Proved, for valid configurations |
+| Colliding paths (l. 800) | `Binding.lean`: `colliding_paths`, `no_conflict`; `Based.lean`: `colliding_paths_based`; `BindingRom.lean`: `log_colliding_paths` (collision in the oracle log) | Proved |
+| Binding, ROM bound (l. 832) | `BindingRom.lean`: `binding_rom_canonical`, error q(q−1)/2^(κ+1) | Proved for the canonical verifier (1) |
+| Binding of an honest commitment (l. 864) | `Security.lean`: `honest_binding` (deterministic); `BindingRom.lean`: `honest_binding_rom`, error q(q−1)/2^(κ+1) | Proved (1) |
+| Extractability (l. 911) | `Extract.lean`: `RomConfig.extract` (the extractor), `extractable_rom_canonical` (error (q+capWidth)²(maxArity+1)/2^κ), `extractable_rom_canonical_tight` (q(q−1)/2^(κ+1) + q(capWidth + q·maxArity)/2^κ) | Proved for the canonical verifier (1) |
+| Consistency with the extracted tree (claim, l. 949) | `Extract.lean`: `extract_consistent` (claimed values = extracted values), `extract_opening` (accepted proof = opening of the extracted trapdoor) | Proved (2) |
+| Multi-extractability (l. 981, l. 997) | `Security.lean`: `multi_extractable_rom`; `Extract.lean`: `multi_extractable_rom_canonical` | Proved |
+| Cap hiding (l. 1026), cap + opening hiding (l. 1068) | `Privacy.lean`: `privacy_rom'` (contract `SelectiveOpeningPrivacy`, error n·q/2^s + V·q/2^κ; the empty batch is the cap-only case) | Proved, with two added hypotheses (3) |
+| Equivocation (l. 1137) | `Equivocation.lean`: `Equiv.equivocation_rom_false`; `ProgEquivocation`, `equivocation_prom_tight` (book's error), `Equiv.progEquivocation_tight` (error n·q/2^s), `equivocation_prom_closed` | False without oracle programming (proved); proved in the programmable ROM (4) |
 
-No `axiom` and no `native_decide` anywhere in `Instances/ArkMc`.
+Notes on statements that differ from a first reading of the book:
+
+1. **Canonical verifier.** The ROM bounds are stated for `romVerifier`
+   (`RomVerify.lean`), whose every level hash is one oracle query of exactly the
+   hashed bytes. The contract's `VerifierModel.faithful` fixes a verifier's
+   verdict under every oracle but not which points it queries; the proofs read
+   the hashed inputs from the query log. Whether the bounds hold for every
+   faithful verifier is open (no counterexample is known).
+2. **Opening of the extracted trapdoor.** The accepted proof equals the
+   canonical opening read off the extracted tree, not `openProof` recomputed
+   under an oracle consistent with the log: `Counterexample.opening_ne_openProof`
+   shows the latter can differ when a sibling subtree is not in the log. The
+   query set must be nonempty (the adapter accepts the empty batch without a
+   proof).
+3. **Hiding hypotheses.** `hcoins`: the prover model's coins do not depend on
+   the oracle (otherwise a faithful model can switch to public salts away from
+   the reference oracle, and hiding fails). `hfit`: `n < 2^64` and fewer than
+   `2^16` levels, so separators do not wrap. These two counterexamples are
+   argued in the docstring, not formalised.
+4. **Equivocation needs a programmable oracle.** With a simulator that can
+   only query the oracle, equivocation is false for every realistic salt and
+   digest size (`Equiv.equivocation_rom_false`; the cap is fixed before the
+   values, and two values cannot both open). The book's proof conditions hidden
+   labels, i.e. programs the oracle. `ProgEquivocation` lets the opening stage
+   hand the observer a programmed log; it is proved with the book's error and
+   with the sharper `n·q/2^s`.
+
+`Oracle.lean` is a general library on the lazy random oracle used above:
+identical-until-bad, guessing hidden salts, fresh answers, bad answers.

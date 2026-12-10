@@ -7,6 +7,12 @@ import VectorCommitment.Instances.ArkMc.Placement
 import VectorCommitment.Instances.ArkMc.Based
 import VectorCommitment.Instances.ArkMc.BasedContract
 import VectorCommitment.Instances.ArkMc.Security
+import VectorCommitment.Instances.ArkMc.Oracle
+import VectorCommitment.Instances.ArkMc.RomVerify
+import VectorCommitment.Instances.ArkMc.BindingRom
+import VectorCommitment.Instances.ArkMc.Extract
+import VectorCommitment.Instances.ArkMc.Privacy
+import VectorCommitment.Instances.ArkMc.Equivocation
 
 /-! # ark-mc's Merkle construction in the vector-commitment contract
 

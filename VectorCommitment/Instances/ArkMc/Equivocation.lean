@@ -1,4 +1,6 @@
 import VectorCommitment.Instances.ArkMc.Security
+import VectorCommitment.Instances.ArkMc.Privacy
+import VectorCommitment.Instances.ArkMc.Oracle
 
 /-! # Equivocation of the based construction
 
@@ -69,7 +71,20 @@ this with `privacy_rom'`'s bound and hypotheses:
   `coinsAt` may depend on the oracle and the salts need not be uniform.
 * `hfit`: the separators fit their byte widths.
 
-The privacy conclusion is taken as the hypothesis `hpriv`.
+The privacy conclusion is taken as the hypothesis `hpriv`;
+`equivocation_prom_closed` discharges it with `privacy_rom'`.
+
+**The tight error.** Going through the privacy simulator twice costs `2ε`.
+The book's error is reached directly (`progEquivocation_tight`): the opening
+stage `simOpen₂` also erases, from the handed-out table, every leaf input of an
+unopened position (`unopPts`). After a second relabelling (`ideal_tau`), the
+ideal world is the honest world of `msg` with those entries erased. The real
+world keeps only the entries its honest run reads (`hidPts`), so the two worlds
+agree until the observer queries `hidPts` (`Oracle.untilBad_bind`). A third
+relabelling moves the unopened salts to `fixed` (`hit_rho`), so the view no
+longer depends on them, and `Oracle.hit_guess_salted` bounds that event by
+`q·(#unopened)/2^s ≤ n·q/2^s`. `equivocation_prom_tight` states the book's
+bound `n·q/2^s + V·q/2^κ`, with no privacy hypothesis.
 -/
 
 namespace ArkMc.Equiv
@@ -125,12 +140,12 @@ theorem presample_one (c : AdaptiveComp σ α) : ∀ (L : QueryLog σ) (d : σ.D
     | none =>
       by_cases e : d' = d
       · subst e
-        simp only [lookup_append, if_true, PMF.map_bind]
+        simp only [lookup_append, ite_true, PMF.map_bind]
       · have h1 : ∀ h, (L.append d h).lookup d' = none := by
-          intro h; rw [lookup_append, if_neg (Ne.symm e)]; exact hL
+          intro h; rw [lookup_append, ite_eq_right (Ne.symm e)]; exact hL
         simp only [h1, PMF.map_bind]
         have h2 : ∀ r, (L.append d' r).lookup d = none := by
-          intro r; rw [lookup_append, if_neg e]; exact hd
+          intro r; rw [lookup_append, ite_eq_right e]; exact hd
         simp only [fun r => ih r (L.append d' r) d (h2 r)]
         rw [PMF.bind_comm]
         congr 1; funext h; congr 1; funext r
@@ -156,7 +171,7 @@ theorem presample_run (c : AdaptiveComp σ α) : ∀ (ds : List σ.Domain) (L : 
     congr 1; funext h
     refine ih _ (List.nodup_cons.mp hnd).2 fun d' hd' => ?_
     have : d ≠ d' := fun e => (List.nodup_cons.mp hnd).1 (e ▸ hd')
-    rw [lookup_append, if_neg this]; exact hL d' (by simp [hd'])
+    rw [lookup_append, ite_eq_right this]; exact hL d' (by simp [hd'])
 
 theorem presample_lookup_not_mem : ∀ (ds : List σ.Domain) (L T : QueryLog σ),
     T ∈ (presample ds L).support → ∀ x ∉ ds, T.lookup x = L.lookup x := by
@@ -168,7 +183,7 @@ theorem presample_lookup_not_mem : ∀ (ds : List σ.Domain) (L T : QueryLog σ)
     simp only [presample, PMF.support_bind, Set.mem_iUnion] at hT
     obtain ⟨h, _, hT⟩ := hT
     rw [ih _ _ hT x (fun m => hx (by simp [m])), lookup_append,
-      if_neg (fun e => hx (by simp [e]))]
+      ite_eq_right (fun e => hx (by simp [e]))]
 
 theorem presample_lookup_mem : ∀ (ds : List σ.Domain) (L T : QueryLog σ),
     T ∈ (presample ds L).support → ∀ x ∈ ds, ∃ v, T.lookup x = some v := by
@@ -183,7 +198,7 @@ theorem presample_lookup_mem : ∀ (ds : List σ.Domain) (L T : QueryLog σ),
     · exact ih _ _ hT x hm
     · have : x = d := by simpa [hm] using hx
       subst this
-      exact ⟨h, by rw [presample_lookup_not_mem _ _ _ hT x hm, lookup_append, if_pos rfl]⟩
+      exact ⟨h, by rw [presample_lookup_not_mem _ _ _ hT x hm, lookup_append, ite_eq_left rfl]⟩
 
 /-- Runs only extend the cache. -/
 theorem run_lookup_of_mem (c : AdaptiveComp σ α) : ∀ (L : QueryLog σ) (p : α × QueryLog σ),
@@ -200,7 +215,7 @@ theorem run_lookup_of_mem (c : AdaptiveComp σ α) : ∀ (L : QueryLog σ) (p : 
       simp only [PMF.support_bind, Set.mem_iUnion] at hp
       obtain ⟨r, _, hp⟩ := hp
       refine ih r _ p hp x v ?_
-      rw [lookup_append, if_neg]; · exact h
+      rw [lookup_append, ite_eq_right]; · exact h
       rintro rfl; rw [hL] at h; cases h
 
 theorem toOuterMeasure_le_of_support {β : Type} (p : PMF β) {s t : Set β}
@@ -238,8 +253,8 @@ theorem presample_hit : ∀ (ds : List σ.Domain) (L : QueryLog σ) (b : σ.Doma
             · refine le_of_eq ((PMF.toOuterMeasure_apply_eq_zero_iff _ _).mpr ?_)
               rw [Set.disjoint_left]
               intro T hT hT'
-              rw [Set.mem_setOf_eq, presample_lookup_not_mem _ _ _ hT b hnd'.1, lookup_append,
-                if_pos rfl] at hT'
+              rw [Set.mem_ofPred_eq, presample_lookup_not_mem _ _ _ hT b hnd'.1, lookup_append,
+                ite_eq_left rfl] at hT'
               exact hv (Option.some.inj hT')
         _ = (Fintype.card σ.Range : ℝ≥0∞)⁻¹ := by
             rw [tsum_fintype]; simp [uniformAnswer_apply]
@@ -275,8 +290,8 @@ theorem presample_eq_le : ∀ (ds : List σ.Domain) (L : QueryLog σ) (a b : σ.
             gcongr
             refine le_trans (toOuterMeasure_le_of_support _ (t := {T | T.lookup b = some h})
               fun T hT hT' => ?_) (presample_hit _ _ b h hnd'.2 hb2)
-            simp only [Set.mem_setOf_eq] at hT' ⊢
-            rw [← hT', presample_lookup_not_mem _ _ _ hT a hnd'.1, lookup_append, if_pos rfl]
+            simp only [Set.mem_ofPred_eq] at hT' ⊢
+            rw [← hT', presample_lookup_not_mem _ _ _ hT a hnd'.1, lookup_append, ite_eq_left rfl]
         _ = _ := by rw [ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
     by_cases ea : a = d
     · exact key a b ea (by simpa [ea ▸ hab |>.symm] using hb)
@@ -394,7 +409,7 @@ theorem two_openings_le {Salt C S Pf : Type} [Fintype Salt]
           by_cases a : ∃ r, acc u.1.1 (t₀ r) = true <;> by_cases b : ∃ r, acc u.1.1 (t₁ r) = true
           · obtain ⟨r, hr⟩ := a; obtain ⟨r', hr'⟩ := b
             have hB : T ∈ B := ⟨r, r', by rw [ht₀, ht₁, hacc _ _ _ hr hr']⟩
-            rw [if_pos ⟨r, hr⟩, if_pos ⟨r', hr'⟩, Set.indicator_of_mem hB]
+            rw [ite_eq_left ⟨r, hr⟩, ite_eq_left ⟨r', hr'⟩, Set.indicator_of_mem hB]
             simp
           all_goals simp [a, b]
       _ = 1 + B.indicator 1 T := by rw [ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
@@ -486,7 +501,7 @@ theorem lookup_append_log (T L : QueryLog σ) (x : σ.Domain) :
   | nil => rfl
   | cons e T ih =>
     by_cases h : e.1 = x
-    · simp [QueryLog.lookup, List.find?_cons, h]
+    · simp [QueryLog.lookup, h]
     · simp only [QueryLog.lookup, List.cons_append, List.find?_cons, h, decide_false] at ih ⊢
       exact ih
 
@@ -545,7 +560,7 @@ theorem lookup_rename (τ : Equiv.Perm σ.Domain) (L : QueryLog σ) (x : σ.Doma
   | cons e L ih =>
     by_cases h : e.1 = τ.symm x
     · have h' : τ e.1 = x := by rw [h]; simp
-      simp [rename, QueryLog.lookup, List.find?_cons, h, h']
+      simp [rename, QueryLog.lookup, h]
     · have h' : ¬ τ e.1 = x := fun e' => h (by rw [← e']; simp)
       simp only [rename, QueryLog.lookup, List.map_cons, List.find?_cons, h, h', decide_false] at ih ⊢
       exact ih
@@ -598,6 +613,101 @@ theorem simulateQFrom_lookupInv (c : AdaptiveComp σ α) :
   fun L₁ L₂ h => run_congr c L₁ L₂ h
 
 end Eager
+
+/-! ## Erasing log entries and splitting a pre-sampled table -/
+
+section Erase
+
+variable {β : Type}
+
+theorem lookup_cons_ne (e : σ.Domain × σ.Range) (L : QueryLog σ) {x : σ.Domain} (h : e.1 ≠ x) :
+    QueryLog.lookup (e :: L) x = L.lookup x := by
+  simp [QueryLog.lookup, h]
+
+theorem lookup_cons_self (e : σ.Domain × σ.Range) (L : QueryLog σ) :
+    QueryLog.lookup (e :: L) e.1 = some e.2 := by
+  simp [QueryLog.lookup]
+
+open Classical in
+/-- Drop the entries of a log at the points of `U`. -/
+noncomputable def eraseL (U : Set σ.Domain) (L : QueryLog σ) : QueryLog σ :=
+  L.filter fun e => !decide (e.1 ∈ U)
+
+open Classical in
+theorem lookup_eraseL (U : Set σ.Domain) (L : QueryLog σ) (x : σ.Domain) :
+    (eraseL U L).lookup x = if x ∈ U then none else L.lookup x := by
+  classical
+  induction L with
+  | nil => simp [eraseL, QueryLog.lookup]
+  | cons e L ih =>
+    by_cases he : e.1 ∈ U
+    · have h1 : eraseL U (e :: L) = eraseL U L := by simp [eraseL, he]
+      rw [h1, ih]
+      by_cases hx : x ∈ U
+      · simp [hx]
+      · have : e.1 ≠ x := fun h => hx (h ▸ he)
+        simp [hx, lookup_cons_ne e L this]
+    · have h1 : eraseL U (e :: L) = e :: eraseL U L := by simp [eraseL, he]
+      rw [h1]
+      by_cases hex : e.1 = x
+      · subst hex
+        simp only [lookup_cons_self, he, ite_false]
+      · rw [lookup_cons_ne e _ hex, lookup_cons_ne e _ hex, ih]
+
+theorem eraseL_congr (U : Set σ.Domain) {L₁ L₂ : QueryLog σ} (h : L₁.lookup = L₂.lookup) :
+    (eraseL U L₁).lookup = (eraseL U L₂).lookup := by
+  funext x; rw [lookup_eraseL, lookup_eraseL, h]
+
+theorem presample_bind_const (ds : List σ.Domain) (L : QueryLog σ) (K : QueryLog σ → PMF β)
+    (h : ∀ T ∈ (presample ds L).support, K T = K L) : (presample ds L).bind K = K L := by
+  rw [bind_congr_support _ K (fun _ => K L) h, PMF.bind_const]
+
+theorem presample_simulateQFrom (c : AdaptiveComp σ α) (ds : List σ.Domain) (L : QueryLog σ)
+    (hnd : ds.Nodup) (hL : ∀ d ∈ ds, L.lookup d = none) :
+    (presample ds L).bind (fun T => AdaptiveComp.simulateQFrom c T) = AdaptiveComp.simulateQFrom c L :=
+  (presample_run c ds L hnd hL).symm
+
+open Classical in
+/-- Split a pre-sampled table into its part outside `E` and its part inside `E`. -/
+theorem presample_split (D : List σ.Domain) (E : Set σ.Domain) {K : QueryLog σ → PMF β}
+    (hK : LookupInv K) :
+    (presample D []).bind K = (presample (D.filter fun x => !decide (x ∈ E)) []).bind fun T₁ =>
+      (presample (D.filter fun x => decide (x ∈ E)) T₁).bind K := by
+  have hp : ((D.filter fun x => !decide (x ∈ E)) ++ D.filter fun x => decide (x ∈ E)).Perm D :=
+    List.perm_append_comm.trans (List.filter_append_perm (fun x => decide (x ∈ E)) D)
+  rw [← presample_perm hp [] hK, presample_append_list, PMF.bind_bind]
+
+open Classical in
+theorem split_out (D : List σ.Domain) (E : Set σ.Domain) {T₁ : QueryLog σ}
+    (hT₁ : T₁ ∈ (presample (D.filter fun x => !decide (x ∈ E)) []).support) :
+    ∀ x ∈ E, T₁.lookup x = none := by
+  intro x hx
+  refine (presample_lookup_not_mem _ [] T₁ hT₁ x fun hm => ?_).trans rfl
+  have := (List.mem_filter.mp hm).2
+  simp [hx] at this
+
+open Classical in
+theorem split_agree (D : List σ.Domain) (E : Set σ.Domain) {T₁ T : QueryLog σ}
+    (hT : T ∈ (presample (D.filter fun x => decide (x ∈ E)) T₁).support) :
+    ∀ x ∉ E, T.lookup x = T₁.lookup x := by
+  intro x hx
+  refine presample_lookup_not_mem _ T₁ T hT x fun hm => ?_
+  have := (List.mem_filter.mp hm).2
+  simp [hx] at this
+
+open Classical in
+theorem presample_split_eq (D : List σ.Domain) (E : Set σ.Domain) {K K' : QueryLog σ → PMF β}
+    (hK : LookupInv K)
+    (h : ∀ T₁ ∈ (presample (D.filter fun x => !decide (x ∈ E)) []).support,
+      (presample (D.filter fun x => decide (x ∈ E)) T₁).bind K = K' T₁) :
+    (presample D []).bind K = (presample (D.filter fun x => !decide (x ∈ E)) []).bind K' := by
+  rw [presample_split D E hK]; exact bind_congr_support _ _ _ h
+
+theorem hit_congr (S : Set σ.Domain) (c : AdaptiveComp σ α) {L₁ L₂ : QueryLog σ}
+    (h : L₁.lookup = L₂.lookup) : Oracle.hit S c L₁ = Oracle.hit S c L₂ := by
+  rw [Oracle.hit_eq_track, Oracle.hit_eq_track, run_congr _ L₁ L₂ h]
+
+end Erase
 
 /-! ## Finiteness -/
 
@@ -814,6 +924,59 @@ theorem view_relabel {vm : VerifierModel (basedInstance (BK (m := m) rc n sb fix
   simp only [commitBased, openBased, hl₁, hl₂]
   erw [hleaf, (hcong _).1, (hcong _).2]
 
+theorem leafDigests_gen (H₁ H₂ : List UInt8 → Digest κ)
+    (l₁ l₂ : List (Vector UInt8 m)) (cs₁ cs₂ : List (List.Vector Bool s)) (hl : l₁.length = l₂.length)
+    (hc : cs₁.length = cs₂.length)
+    (h : ∀ i (h1 : i < l₁.length) (h2 : i < l₂.length) (h3 : i < cs₁.length) (h4 : i < cs₂.length),
+      H₁ (leafPt rc n sb i cs₁[i] l₁[i]) = H₂ (leafPt rc n sb i cs₂[i] l₂[i])) :
+    leafDigests (rc.at H₁) (romLeaf H₁ sb) n l₁ cs₁ =
+      leafDigests (rc.at H₂) (romLeaf H₂ sb) n l₂ cs₂ := by
+  unfold leafDigests
+  apply List.ext_getElem (by simp [hl, hc])
+  intro i h1 h2
+  simp only [List.length_map, List.length_zipIdx, List.length_zip] at h1 h2
+  simp only [List.getElem_map, List.getElem_zipIdx, List.getElem_zip, romLeaf,
+    Config.sep, Config.depth, RomConfig.at, List.length_map, Nat.zero_add]
+  rw [show ∀ x : Vector UInt8 m, ∀ r, (Sep.mk rc.pid rc.sid n rc.arities.length i 1).bytes ++ sb r ++ x.toList
+    = leafPt rc n sb i r x from fun _ _ => rfl]
+  exact h i (by omega) (by omega) (by omega) (by omega)
+
+/-- **General relabelling.** Two honest views agree when the two oracles agree
+on internal-vertex inputs, map leaf inputs to leaf inputs pointwise, and the
+salts agree at the opened positions. -/
+theorem view_gen {vm : VerifierModel (basedInstance (BK (m := m) rc n sb fixed H₀)) (byteOracle κ)}
+    (pm : ProverModel _ vm) (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
+    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (H₁ H₂ : (byteOracle κ).Domain → (byteOracle κ).Range)
+    (msg₁ msg₂ : Message (basedInstance (BK (m := m) rc n sb fixed H₀)))
+    (c₁ c₂ : HidingVectorCommitment.Randomness (basedInstance (BK (m := m) rc n sb fixed H₀)).ck)
+    (qs : Batch (basedInstance (BK (m := m) rc n sb fixed H₀)).length)
+    (h_leaf : ∀ i (h1 : i < msg₁.toList.length) (h2 : i < msg₂.toList.length)
+      (h3 : i < (c₁.toList : List (List.Vector Bool s)).length)
+      (h4 : i < (c₂.toList : List (List.Vector Bool s)).length),
+      H₁ (leafPt rc n sb i c₁.toList[i] msg₁.toList[i]) = H₂ (leafPt rc n sb i c₂.toList[i] msg₂.toList[i]))
+    (h_int : ∀ t : Sep, t.level < rc.arities.length → ∀ bs, H₁ (t.bytes ++ bs) = H₂ (t.bytes ++ bs))
+    (h_salt : ∀ j ∈ qs.val,
+      (c₁.toList : List (List.Vector Bool s))[j.val]? = (c₂.toList : List (List.Vector Bool s))[j.val]?) :
+    evalAt H₁ (pm.honest msg₁ c₁ qs) = evalAt H₂ (pm.honest msg₂ c₂ qs) := by
+  rw [view_eq pm hck hcoins, view_eq pm hck hcoins]
+  have hl₁ : msg₁.toList.length = n := Vector.length_toList
+  have hl₂ : msg₂.toList.length = n := Vector.length_toList
+  have hc₁ : (c₁.toList : List (List.Vector Bool s)).length = n := Vector.length_toList
+  have hc₂ : (c₂.toList : List (List.Vector Bool s)).length = n := Vector.length_toList
+  have hleaf := leafDigests_gen (rc := rc) (n := n) (sb := sb) H₁ H₂ msg₁.toList msg₂.toList
+    c₁.toList c₂.toList (hl₁.trans hl₂.symm) (hc₁.trans hc₂.symm) h_leaf
+  have hcong := rom_congr rc H₁ H₂ h_int
+  have hval : ArkMc.values (c₁.toList : List (List.Vector Bool s))
+      (indices (basedInstance (BK (m := m) rc n sb fixed H₀)) qs) =
+      ArkMc.values (c₂.toList : List (List.Vector Bool s))
+      (indices (basedInstance (BK (m := m) rc n sb fixed H₀)) qs) := by
+    unfold ArkMc.values indices
+    erw [List.filterMap_map, List.filterMap_map]
+    exact List.filterMap_congr fun j hj => h_salt j hj
+  simp only [commitBased, openBased, hl₁, hl₂]
+  erw [hleaf, (hcong _).1, (hcong _).2, hval]
+
 end Based
 
 /-! ## The counterexample -/
@@ -845,7 +1008,7 @@ theorem simulateQ_call_call (P : σ.Domain) (f : σ.Range → σ.Range → Bool)
   simp only [PMF.map_bind]
   rw [PMF.map]
   congr 1; funext h
-  rw [AdaptiveComp.run, lookup_append, if_pos rfl]
+  rw [AdaptiveComp.run, lookup_append, ite_eq_left rfl]
   simp [AdaptiveComp.run_ret, PMF.pure_map]
 
 namespace Counter
@@ -946,9 +1109,9 @@ theorem honestCoins_apply (a : HidingVectorCommitment.Randomness IEx.ck) :
       obtain ⟨⟨l⟩, hl⟩ := coinsV a
       obtain ⟨x, rfl⟩ : ∃ x, l = [x] := List.length_eq_one_iff.mp hl
       rfl
-    rw [if_pos this, uniformAnswer_apply]
+    rw [ite_eq_left this, uniformAnswer_apply]
   · intro r hr
-    rw [if_neg]
+    rw [ite_eq_right]
     rintro h
     apply hr
     rw [h]; rfl
@@ -986,7 +1149,7 @@ theorem real_eq_one (x : Sym) :
     refine (simulateQ_call_call (σ := byteOracle 8) _ (fun (h h' : Digest 8) => decide (some h = some h'))).trans ?_
     simp only [decide_true]
     exact PMF.map_const _ _
-  simp only [this, PMF.bind_const, PMF.pure_apply, if_true]
+  simp only [this, PMF.bind_const, PMF.pure_apply, ite_true]
 
 theorem card_salt : Fintype.card Salt = 4 := by simp [card_vector]
 theorem card_range : Fintype.card (byteOracle 8).Range = 256 := by
@@ -1149,7 +1312,7 @@ theorem swapFn_a (hinj : ∀ i j, i < k → j < k → (a i = a j ∨ b i = b j �
     (i : Nat) (hi : i < k) : swapFn k a b (a i) = b i := by
   have h : ∃ j, j < k ∧ a i = a j := ⟨i, hi, rfl⟩
   unfold swapFn
-  rw [dif_pos h]
+  rw [dite_eq_left h]
   have := h.choose_spec
   rw [hinj _ _ this.1 hi (Or.inl this.2.symm)]
 
@@ -1157,19 +1320,19 @@ theorem swapFn_b (hinj : ∀ i j, i < k → j < k → (a i = a j ∨ b i = b j �
     (i : Nat) (hi : i < k) : swapFn k a b (b i) = a i := by
   unfold swapFn
   by_cases h : ∃ j, j < k ∧ b i = a j
-  · rw [dif_pos h]
+  · rw [dite_eq_left h]
     have := h.choose_spec
     have e := hinj _ _ this.1 hi (Or.inr (Or.inr this.2.symm))
     rw [e]; rw [e] at this; exact this.2
-  · rw [dif_neg h]
+  · rw [dite_eq_right h]
     have h' : ∃ j, j < k ∧ b i = b j := ⟨i, hi, rfl⟩
-    rw [dif_pos h']
+    rw [dite_eq_left h']
     have := h'.choose_spec
     rw [hinj _ _ this.1 hi (Or.inr (Or.inl this.2.symm))]
 
 theorem swapFn_other (x : X) (h : ∀ i, i < k → x ≠ a i ∧ x ≠ b i) : swapFn k a b x = x := by
   unfold swapFn
-  rw [dif_neg (fun ⟨i, hi, e⟩ => (h i hi).1 e), dif_neg (fun ⟨i, hi, e⟩ => (h i hi).2 e)]
+  rw [dite_eq_right (fun ⟨i, hi, e⟩ => (h i hi).1 e), dite_eq_right (fun ⟨i, hi, e⟩ => (h i hi).2 e)]
 
 theorem swapFn_invol (hinj : ∀ i j, i < k → j < k → (a i = a j ∨ b i = b j ∨ a i = b j) → i = j) :
     Function.Involutive (swapFn k a b) := by
@@ -1311,7 +1474,7 @@ theorem lookup_zip_map {α β : Type} [BEq α] [LawfulBEq α] (f : α → β) :
   | [], _, h => by simp at h
   | j :: l, i, h => by
     by_cases e : i = j
-    · subst e; simp [List.lookup]
+    · subst e; simp
     · have : i ∈ l := by simpa [e] using h
       have hb : (i == j) = false := by simp [e]
       simp only [List.map_cons, List.zip_cons_cons, List.lookup, hb, lookup_zip_map f l i this]
@@ -1362,12 +1525,20 @@ noncomputable def simCommit : PMF (List (Digest κ) × (Coins × QueryLog (byteO
   pm.honestCoins.bind fun c => (presample (eqDset pm).toList []).map fun T =>
     ((evalAt (tableFn T) (pm.honest msgStar c qsE)).1, (c, T))
 
+/-- Opening stage, with a post-processing `post` of the handed-out log:
+relabel the opened leaves and open the updated message. -/
+noncomputable def simOpenP (post : Batch n → QueryLog (byteOracle κ) → QueryLog (byteOracle κ))
+    (hn : n < 256 ^ 8) (st : Coins × QueryLog (byteOracle κ)) (qs : Batch n)
+    (vals : List (Vector UInt8 m)) :
+    PMF ((List (List.Vector Bool s) × List (List (Digest κ))) × QueryLog (byteOracle κ)) :=
+  PMF.pure ((evalAt (tableFn (rename (sig hn st.1 qs vals) st.2))
+      (pm.honest (update qs vals) st.1 qs)).2, post qs (rename (sig hn st.1 qs vals) st.2))
+
 /-- Opening stage: relabel the opened leaves and open the updated message. -/
 noncomputable def simOpen (hn : n < 256 ^ 8) (st : Coins × QueryLog (byteOracle κ)) (qs : Batch n)
     (vals : List (Vector UInt8 m)) :
     PMF ((List (List.Vector Bool s) × List (List (Digest κ))) × QueryLog (byteOracle κ)) :=
-  PMF.pure ((evalAt (tableFn (rename (sig hn st.1 qs vals) st.2))
-      (pm.honest (update qs vals) st.1 qs)).2, rename (sig hn st.1 qs vals) st.2)
+  simOpenP pm (fun _ L => L) hn st qs vals
 
 theorem tableFn_rename (τ : _root_.Equiv.Perm (List UInt8)) (hτ : τ.symm = τ)
     (T : QueryLog (byteOracle κ)) : tableFn (rename τ T) = tableFn T ∘ τ := by
@@ -1382,16 +1553,21 @@ theorem cap_indep (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed�
     (evalAt H (pm.honest msg c qs)).1 = (evalAt H (pm.honest msg c qs')).1 := by
   erw [view_eq pm hck hcoins H msg c qs, view_eq pm hck hcoins H msg c qs']
 
-/-- **The ideal world is the real world of the updated message.** -/
-theorem ideal_eq_real (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
+/-- **The ideal world as a pre-sampled table**, for any lookup-respecting
+post-processing of the handed-out log. -/
+theorem ideal_eq_table (post : Batch n → QueryLog (byteOracle κ) → QueryLog (byteOracle κ))
+    (hpost : ∀ qs (L₁ L₂ : QueryLog (byteOracle κ)), L₁.lookup = L₂.lookup →
+      (post qs L₁).lookup = (post qs L₂).lookup)
+    (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
     (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
     (hfit : n < 256 ^ 8 ∧ rc.arities.length < 256 ^ 2)
     (msg : Message BI) (qs : Batch n) (obs : View (BasedScheme (BK (m := m) rc n sb fixed H₀)) →
       AdaptiveComp (byteOracle κ) Bool) :
-    ((simCommit pm).bind fun p => (simOpen pm hfit.1 p.2 qs (VCContract.values msg qs)).bind fun o =>
+    ((simCommit pm).bind fun p => (simOpenP pm post hfit.1 p.2 qs (VCContract.values msg qs)).bind fun o =>
         AdaptiveComp.simulateQFrom (obs (p.1, o.1)) o.2) =
-      pm.honestCoins.bind fun c => AdaptiveComp.simulateQ
-        ((pm.honest (update qs (VCContract.values msg qs)) c qs).bind obs) := by
+      pm.honestCoins.bind fun c => (presample (eqDset pm).toList []).bind fun T =>
+        AdaptiveComp.simulateQFrom
+          (obs (evalAt (tableFn T) (pm.honest (update qs (VCContract.values msg qs)) c qs))) (post qs T) := by
   unfold simCommit
   rw [PMF.bind_bind]
   congr 1; funext c
@@ -1426,9 +1602,9 @@ theorem ideal_eq_real (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fix
       · exact leafPt_ne_internal rc n sb hfit.2 t ht bs i _ _
       · exact leafPt_ne_internal rc n sb hfit.2 t ht bs i _ _
   set F : QueryLog (byteOracle κ) → PMF Bool := fun L =>
-    AdaptiveComp.simulateQFrom (obs (evalAt (tableFn L) (pm.honest msg' c qs))) L
+    AdaptiveComp.simulateQFrom (obs (evalAt (tableFn L) (pm.honest msg' c qs))) (post qs L)
   have hstep : ∀ T : QueryLog (byteOracle κ),
-      (simOpen pm hfit.1 (c, T) qs vals).bind (fun o =>
+      (simOpenP pm post hfit.1 (c, T) qs vals).bind (fun o =>
         AdaptiveComp.simulateQFrom (obs ((evalAt (tableFn T) (pm.honest msgStar c qsE)).1, o.1)) o.2) =
       F (rename τ T) := by
     intro T
@@ -1440,13 +1616,13 @@ theorem ideal_eq_real (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fix
       show (evalAt (tableFn T) (pm.honest msgStar c qsE)).1 = (evalAt (tableFn T ∘ τ) (pm.honest msg' c qs)).1
       rw [hrel, cap_indep pm hck hcoins (tableFn T) msgStar c qs qsE]
       rfl
-    simp only [simOpen, PMF.pure_bind]
-    exact congrArg (fun v => AdaptiveComp.simulateQFrom (obs v) (rename τ T)) hv
+    simp only [simOpenP, PMF.pure_bind]
+    exact congrArg (fun v => AdaptiveComp.simulateQFrom (obs v) (post qs (rename τ T))) hv
   have hF : LookupInv F := by
     intro L₁ L₂ h
     have : tableFn L₁ = tableFn L₂ := funext fun x => by simp only [tableFn, h]
     simp only [F, this]
-    exact simulateQFrom_lookupInv _ L₁ L₂ h
+    exact simulateQFrom_lookupInv _ _ _ (hpost qs L₁ L₂ h)
   have hτD : ∀ x, τ x ∈ D ↔ x ∈ D := by
     have hA : ∀ i, i < n → ptA (rc := rc) (sb := sb) (fixed := fixed) (H₀ := H₀) c qs vals i ∈ D :=
       fun i hi => Finset.mem_toList.mpr (mem_eqDset_leaf pm i hi _ _)
@@ -1461,13 +1637,27 @@ theorem ideal_eq_real (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fix
     · obtain ⟨i, hi, rfl⟩ := hb
       rw [swapFn_b hinj i hi]; exact ⟨fun _ => hB i hi, fun _ => hA i hi⟩
     rw [swapFn_other x fun i hi => ⟨fun e => ha ⟨i, hi, e⟩, fun e => hb ⟨i, hi, e⟩⟩]
-  calc ((presample D []).bind fun T => (simOpen pm hfit.1 (c, T) qs vals).bind fun o =>
+  calc ((presample D []).bind fun T => (simOpenP pm post hfit.1 (c, T) qs vals).bind fun o =>
           AdaptiveComp.simulateQFrom (obs ((evalAt (tableFn T) (pm.honest msgStar c qsE)).1, o.1)) o.2)
       = (presample D []).bind fun T => F (rename τ T) := by simp only [hstep]
     _ = (presample D []).bind F :=
         presample_rename_inv τ D (Finset.nodup_toList _) hτD hF
-    _ = _ := (eager _ obs D (Finset.nodup_toList _) fun x hx =>
-        Finset.mem_toList.mpr (mem_eqDset_points pm msg' c qs x hx)).symm
+
+/-- **The ideal world is the real world of the updated message.** -/
+theorem ideal_eq_real (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
+    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (hfit : n < 256 ^ 8 ∧ rc.arities.length < 256 ^ 2)
+    (msg : Message BI) (qs : Batch n) (obs : View (BasedScheme (BK (m := m) rc n sb fixed H₀)) →
+      AdaptiveComp (byteOracle κ) Bool) :
+    ((simCommit pm).bind fun p => (simOpen pm hfit.1 p.2 qs (VCContract.values msg qs)).bind fun o =>
+        AdaptiveComp.simulateQFrom (obs (p.1, o.1)) o.2) =
+      pm.honestCoins.bind fun c => AdaptiveComp.simulateQ
+        ((pm.honest (update qs (VCContract.values msg qs)) c qs).bind obs) := by
+  refine (ideal_eq_table pm (fun _ L => L) (fun _ _ _ h => h) hck hcoins hfit msg qs obs).trans ?_
+  congr 1; funext c
+  exact (eager _ obs _ (Finset.nodup_toList _) fun x hx =>
+    Finset.mem_toList.mpr (mem_eqDset_points pm _ c qs x hx)).symm
+
 
 /-- **Programmable equivocation from selective-opening privacy.** The
 equivocator commits honestly to a dummy message under a pre-sampled table; at
@@ -1491,6 +1681,476 @@ theorem progEquivocation_of_privacy (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLea
   obtain ⟨a2, b2⟩ := h2
   rw [two_mul, ← add_assoc, ← add_assoc]
   exact ⟨a1.trans (add_le_add b2 le_rfl), a2.trans (add_le_add b1 le_rfl)⟩
+
+/-! ### The tight error: no detour through the privacy simulator
+
+The equivocator `simOpen₂` hands out the relabelled table with every leaf input
+of an unopened position erased. Its ideal world is then the honest world of
+`msg` with those entries erased, except the ones the honest run reads
+(`hidPts`): the two worlds agree until the observer queries `hidPts`. After
+relabelling the unopened salts to `fixed`, the view no longer depends on them,
+and the guessing bound gives `q·(#unopened)/2^s`. -/
+
+omit pm in
+/-- Every leaf input of an unopened position (any salt, any symbol). -/
+def unopPts (qs : Batch n) : Set (List UInt8) :=
+  {y | ∃ i, i < n ∧ i ∉ qs.val.map Fin.val ∧ ∃ (r : List.Vector Bool s) (x : Vector UInt8 m),
+    y = leafPt rc n sb i r x}
+
+/-- The unopened positions. -/
+abbrev Unop (qs : Batch n) := {i : Fin n // i.val ∉ qs.val.map Fin.val}
+
+omit pm in
+/-- The leaf inputs that the honest run of `msg` queries at unopened positions. -/
+def hidPts (msg : Message BI) (c : Coins) (qs : Batch n) : Set (List UInt8) :=
+  {y | ∃ j : Unop qs, leafPt rc n sb j.1.val ((show Vector (List.Vector Bool s) n from c)[j.1])
+    ((show Vector (Vector UInt8 m) n from msg).get j.1) = y}
+
+omit pm in
+/-- The coins with every unopened salt replaced by `fixed`. -/
+def hideC (qs : Batch n) (c : Coins) : Coins :=
+  (Vector.ofFn fun i : Fin n => if i.val ∈ qs.val.map Fin.val then (show Vector (List.Vector Bool s) n from c)[i]
+    else fixed : Vector (List.Vector Bool s) n)
+
+/-- Opening stage of the tight equivocator: erase the unopened leaf inputs. -/
+noncomputable def simOpen₂ (hn : n < 256 ^ 8) (st : Coins × QueryLog (byteOracle κ)) (qs : Batch n)
+    (vals : List (Vector UInt8 m)) :
+    PMF ((List (List.Vector Bool s) × List (List (Digest κ))) × QueryLog (byteOracle κ)) :=
+  simOpenP pm (fun qs L => eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) L) hn st qs vals
+
+omit pm in
+theorem leafSwap_inj (hn : n < 256 ^ 8) (r₁ r₂ : Nat → List.Vector Bool s) (x₁ x₂ : Nat → Vector UInt8 m) :
+    ∀ i j, i < n → j < n →
+      (leafPt rc n sb i (r₁ i) (x₁ i) = leafPt rc n sb j (r₁ j) (x₁ j) ∨
+        leafPt rc n sb i (r₂ i) (x₂ i) = leafPt rc n sb j (r₂ j) (x₂ j) ∨
+        leafPt rc n sb i (r₁ i) (x₁ i) = leafPt rc n sb j (r₂ j) (x₂ j)) → i = j := by
+  rintro i j hi hj (h | h | h) <;> exact leafPt_index rc n sb h (by omega) (by omega)
+
+omit pm in
+/-- Exchange two families of leaf inputs, position by position. -/
+noncomputable def leafSwap (hn : n < 256 ^ 8) (r₁ r₂ : Nat → List.Vector Bool s)
+    (x₁ x₂ : Nat → Vector UInt8 m) : _root_.Equiv.Perm (List UInt8) :=
+  Function.Involutive.toPerm _ (swapFn_invol (leafSwap_inj (rc := rc) (sb := sb) hn r₁ r₂ x₁ x₂))
+
+section LeafSwap
+
+variable (hn : n < 256 ^ 8) (r₁ r₂ : Nat → List.Vector Bool s) (x₁ x₂ : Nat → Vector UInt8 m)
+
+omit pm in
+theorem leafSwap_symm : (leafSwap (rc := rc) (sb := sb) hn r₁ r₂ x₁ x₂).symm =
+    leafSwap (rc := rc) (sb := sb) hn r₁ r₂ x₁ x₂ :=
+  Function.Involutive.toPerm_symm _
+
+omit pm in
+theorem leafSwap_a (i : Nat) (hi : i < n) :
+    leafSwap (rc := rc) (sb := sb) hn r₁ r₂ x₁ x₂ (leafPt rc n sb i (r₁ i) (x₁ i)) =
+      leafPt rc n sb i (r₂ i) (x₂ i) :=
+  swapFn_a (leafSwap_inj (rc := rc) (sb := sb) hn r₁ r₂ x₁ x₂) i hi
+
+omit pm in
+theorem leafSwap_int (hd : rc.arities.length < 256 ^ 2) (t : Sep) (ht : t.level < rc.arities.length)
+    (bs : List UInt8) : leafSwap (rc := rc) (sb := sb) hn r₁ r₂ x₁ x₂ (t.bytes ++ bs) = t.bytes ++ bs :=
+  swapFn_other _ fun i _ => ⟨leafPt_ne_internal rc n sb hd t ht bs i _ _,
+    leafPt_ne_internal rc n sb hd t ht bs i _ _⟩
+
+omit pm in
+theorem leafSwap_fix (qs : Batch n)
+    (hopen : ∀ i, i < n → i ∈ qs.val.map Fin.val → r₁ i = r₂ i ∧ x₁ i = x₂ i)
+    (x : List UInt8) (hx : x ∉ unopPts (rc := rc) (sb := sb) (m := m) qs) :
+    leafSwap (rc := rc) (sb := sb) hn r₁ r₂ x₁ x₂ x = x := by
+  have hinj := leafSwap_inj (rc := rc) (sb := sb) hn r₁ r₂ x₁ x₂
+  have key : ∀ i, i < n → ∀ (r : List.Vector Bool s) (y : Vector UInt8 m), x = leafPt rc n sb i r y → i ∈ qs.val.map Fin.val := by
+    intro i hi r y e
+    by_contra hni
+    exact hx ⟨i, hi, hni, r, y, e⟩
+  show swapFn n _ _ x = x
+  by_cases ha : ∃ i, i < n ∧ x = leafPt rc n sb i (r₁ i) (x₁ i)
+  · obtain ⟨i, hi, rfl⟩ := ha
+    rw [swapFn_a hinj i hi]
+    obtain ⟨h1, h2⟩ := hopen i hi (key i hi _ _ rfl)
+    rw [h1, h2]
+  by_cases hb : ∃ i, i < n ∧ x = leafPt rc n sb i (r₂ i) (x₂ i)
+  · obtain ⟨i, hi, rfl⟩ := hb
+    rw [swapFn_b hinj i hi]
+    obtain ⟨h1, h2⟩ := hopen i hi (key i hi _ _ rfl)
+    rw [h1, h2]
+  exact swapFn_other x fun i hi => ⟨fun e => ha ⟨i, hi, e⟩, fun e => hb ⟨i, hi, e⟩⟩
+
+theorem leafSwap_D (x : List UInt8) :
+    leafSwap (rc := rc) (sb := sb) hn r₁ r₂ x₁ x₂ x ∈ (eqDset pm).toList ↔ x ∈ (eqDset pm).toList := by
+  have hinj := leafSwap_inj (rc := rc) (sb := sb) hn r₁ r₂ x₁ x₂
+  have hL : ∀ i, i < n → ∀ (r : List.Vector Bool s) (y : Vector UInt8 m), leafPt rc n sb i r y ∈ (eqDset pm).toList :=
+    fun i hi r y => Finset.mem_toList.mpr (mem_eqDset_leaf pm i hi r y)
+  show swapFn n _ _ x ∈ _ ↔ _
+  by_cases ha : ∃ i, i < n ∧ x = leafPt rc n sb i (r₁ i) (x₁ i)
+  · obtain ⟨i, hi, rfl⟩ := ha
+    rw [swapFn_a hinj i hi]; exact ⟨fun _ => hL _ hi _ _, fun _ => hL _ hi _ _⟩
+  by_cases hb : ∃ i, i < n ∧ x = leafPt rc n sb i (r₂ i) (x₂ i)
+  · obtain ⟨i, hi, rfl⟩ := hb
+    rw [swapFn_b hinj i hi]; exact ⟨fun _ => hL _ hi _ _, fun _ => hL _ hi _ _⟩
+  rw [swapFn_other x fun i hi => ⟨fun e => ha ⟨i, hi, e⟩, fun e => hb ⟨i, hi, e⟩⟩]
+
+omit pm in
+theorem eraseL_leafSwap (qs : Batch n)
+    (hopen : ∀ i, i < n → i ∈ qs.val.map Fin.val → r₁ i = r₂ i ∧ x₁ i = x₂ i)
+    (L : QueryLog (byteOracle κ)) :
+    (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs)
+      (rename (leafSwap (rc := rc) (sb := sb) hn r₁ r₂ x₁ x₂) L)).lookup =
+      (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) L).lookup := by
+  funext x
+  erw [lookup_eraseL (σ := byteOracle κ), lookup_eraseL (σ := byteOracle κ)]
+  split_ifs with hx
+  · rfl
+  · erw [lookup_rename (σ := byteOracle κ), leafSwap_symm, leafSwap_fix hn r₁ r₂ x₁ x₂ qs hopen x hx]
+
+end LeafSwap
+
+omit pm in
+theorem update_getD (msg : Message BI) (qs : Batch n) (i : Nat) (hi : i < n)
+    (ho : i ∈ qs.val.map Fin.val) :
+    (update (rc := rc) (sb := sb) (fixed := fixed) (H₀ := H₀) qs
+      (VCContract.values msg qs)).toList.getD i zeroSym = msg.toList.getD i zeroSym := by
+  obtain ⟨j, hj, rfl⟩ := List.mem_map.mp ho
+  have hget : ∀ (f : Fin n → Vector UInt8 m) (i : Fin n), (Vector.ofFn f).get i = f i :=
+    fun f i => by simp [Vector.get]; rfl
+  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
+    List.getElem?_eq_getElem (by rw [Vector.length_toList]; exact hi),
+    List.getElem?_eq_getElem (by rw [Vector.length_toList]; exact hi),
+    Option.getD_some, Option.getD_some, Vector.getElem_toList, Vector.getElem_toList]
+  show (update (rc := rc) (sb := sb) (fixed := fixed) (H₀ := H₀) qs (VCContract.values msg qs)).get j =
+    (msg : Vector (Vector UInt8 m) n).get j
+  simp only [update]
+  erw [hget]
+  erw [lookup_zip_map _ _ _ hj]
+  rfl
+
+omit pm in
+theorem getD_toList {β : Type} (v : Vector β n) (d : β) (i : Nat) (h : i < v.toList.length) :
+    v.toList.getD i d = v.toList[i] := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h, Option.getD_some]
+
+theorem view_out (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
+    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (hfit : n < 256 ^ 8 ∧ rc.arities.length < 256 ^ 2)
+    (msg : Message BI) (c : Coins) (qs : Batch n) (L L' : QueryLog (byteOracle κ))
+    (h : ∀ x ∉ unopPts (rc := rc) (sb := sb) (m := m) qs \ hidPts msg c qs, L.lookup x = L'.lookup x) :
+    evalAt (tableFn L) (pm.honest msg c qs) = evalAt (tableFn L') (pm.honest msg c qs) := by
+  refine view_gen pm hck hcoins _ _ msg msg c c qs ?_ ?_ (fun _ _ => rfl)
+  · intro i h1 _ h3 _
+    have hi : i < n := by rw [Vector.length_toList] at h1; exact h1
+    simp only [tableFn]
+    rw [h]
+    rintro ⟨⟨i', hi', hni, r, y, e⟩, hnh⟩
+    have hii := leafPt_index rc n sb e (by omega) (by omega)
+    subst hii
+    refine hnh ⟨⟨⟨i, hi⟩, hni⟩, ?_⟩
+    simp only [Vector.getElem_toList]
+    rfl
+  · intro t ht bs
+    have hx : (t.bytes ++ bs) ∉ unopPts (rc := rc) (sb := sb) (m := m) qs \ hidPts msg c qs := by
+      rintro ⟨⟨i', _, _, r, y, e⟩, _⟩
+      exact leafPt_ne_internal rc n sb hfit.2 t ht bs i' r y e
+    simp only [tableFn]
+    exact congrArg (fun o => Option.getD o default) (h _ hx)
+
+theorem ideal_tau (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
+    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (hfit : n < 256 ^ 8 ∧ rc.arities.length < 256 ^ 2)
+    (msg : Message BI) (qs : Batch n) (obs : View (BasedScheme (BK (m := m) rc n sb fixed H₀)) →
+      AdaptiveComp (byteOracle κ) Bool) (c : Coins) :
+    ((presample (eqDset pm).toList []).bind fun T => AdaptiveComp.simulateQFrom
+        (obs (evalAt (tableFn T) (pm.honest (update qs (VCContract.values msg qs)) c qs)))
+        (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) T)) =
+      (presample (eqDset pm).toList []).bind fun T => AdaptiveComp.simulateQFrom
+        (obs (evalAt (tableFn T) (pm.honest msg c qs)))
+        (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) T) := by
+  have hopen : ∀ i, i < n → i ∈ qs.val.map Fin.val →
+      (c.toList.getD i fixed = c.toList.getD i fixed) ∧
+      msg.toList.getD i zeroSym = (update (rc := rc) (sb := sb) (fixed := fixed) (H₀ := H₀) qs
+        (VCContract.values msg qs)).toList.getD i zeroSym :=
+    fun i hi ho => ⟨rfl, (update_getD msg qs i hi ho).symm⟩
+  let τ := leafSwap (rc := rc) (sb := sb) hfit.1 (fun i => c.toList.getD i fixed)
+    (fun i => c.toList.getD i fixed) (fun i => msg.toList.getD i zeroSym)
+    (fun i => (update (rc := rc) (sb := sb) (fixed := fixed) (H₀ := H₀) qs
+      (VCContract.values msg qs)).toList.getD i zeroSym)
+  let G : QueryLog (byteOracle κ) → PMF Bool := fun L => AdaptiveComp.simulateQFrom
+    (obs (evalAt (tableFn L) (pm.honest msg c qs))) (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) L)
+  have hG : LookupInv G := by
+    intro L₁ L₂ h
+    have : tableFn L₁ = tableFn L₂ := funext fun x => by simp only [tableFn, h]
+    simp only [G, this]
+    exact simulateQFrom_lookupInv _ _ _ (eraseL_congr _ h)
+  have hstep : ∀ T : QueryLog (byteOracle κ), AdaptiveComp.simulateQFrom
+      (obs (evalAt (tableFn T) (pm.honest (update qs (VCContract.values msg qs)) c qs)))
+      (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) T) = G (rename τ T) := by
+    intro T
+    have hv : evalAt (tableFn (rename τ T)) (pm.honest msg c qs) =
+        evalAt (tableFn T) (pm.honest (update qs (VCContract.values msg qs)) c qs) := by
+      rw [tableFn_rename τ (leafSwap_symm _ _ _ _ _)]
+      refine view_relabel pm hck hcoins (tableFn T) τ msg _ c ?_ ?_ qs
+      · intro i h1 h2 h3
+        have hi : i < n := by rw [Vector.length_toList] at h1; exact h1
+        have e := leafSwap_a (rc := rc) (sb := sb) hfit.1 (fun i => c.toList.getD i fixed)
+          (fun i => c.toList.getD i fixed) (fun i => msg.toList.getD i zeroSym)
+          (fun i => (update (rc := rc) (sb := sb) (fixed := fixed) (H₀ := H₀) qs
+            (VCContract.values msg qs)).toList.getD i zeroSym) i hi
+        simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1,
+          List.getElem?_eq_getElem h2, List.getElem?_eq_getElem h3, Option.getD_some] at e
+        exact e
+      · exact leafSwap_int hfit.1 _ _ _ _ hfit.2
+    show AdaptiveComp.simulateQFrom _ _ = AdaptiveComp.simulateQFrom
+      (obs (evalAt (tableFn (rename τ T)) (pm.honest msg c qs)))
+      (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) (rename τ T))
+    rw [hv]
+    exact simulateQFrom_lookupInv _ _ _ (eraseL_leafSwap hfit.1 _ _ _ _ qs hopen T).symm
+  refine (congrArg (fun f => (presample (eqDset pm).toList []).bind f) (funext hstep)).trans ?_
+  have hτD : ∀ x, τ x ∈ (eqDset pm).toList ↔ x ∈ (eqDset pm).toList :=
+    leafSwap_D pm hfit.1 (fun i => c.toList.getD i fixed)
+      (fun i => c.toList.getD i fixed) (fun i => msg.toList.getD i zeroSym)
+      (fun i => (update (rc := rc) (sb := sb) (fixed := fixed) (H₀ := H₀) qs
+        (VCContract.values msg qs)).toList.getD i zeroSym)
+  exact presample_rename_inv (F := G) τ (eqDset pm).toList (Finset.nodup_toList _) hτD hG
+
+omit pm in
+theorem hideC_getElem (qs : Batch n) (c : Coins) (i : Nat) (hi : i < n) (ho : i ∈ qs.val.map Fin.val) :
+    ((hideC (fixed := fixed) qs c).toList : List (List.Vector Bool s))[i]? =
+      (c.toList : List (List.Vector Bool s))[i]? := by
+  rw [List.getElem?_eq_getElem (by rw [Vector.length_toList]; exact hi),
+    List.getElem?_eq_getElem (by rw [Vector.length_toList]; exact hi)]
+  simp only [hideC]
+  erw [Vector.getElem_toList, Vector.getElem_ofFn]
+  split_ifs with h
+  · erw [Vector.getElem_toList]
+  · exact absurd ho h
+
+theorem hit_rho (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
+    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (hfit : n < 256 ^ 8 ∧ rc.arities.length < 256 ^ 2)
+    (msg : Message BI) (qs : Batch n) (obs : View (BasedScheme (BK (m := m) rc n sb fixed H₀)) →
+      AdaptiveComp (byteOracle κ) Bool) (c : Coins) :
+    ((presample (eqDset pm).toList []).bind fun T => Oracle.hit (hidPts msg c qs)
+        (obs (evalAt (tableFn T) (pm.honest msg c qs)))
+        (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) T)) =
+      (presample (eqDset pm).toList []).bind fun T => Oracle.hit (hidPts msg c qs)
+        (obs (evalAt (tableFn T) (pm.honest msg (hideC qs c) qs)))
+        (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) T) := by
+  have hopen : ∀ i, i < n → i ∈ qs.val.map Fin.val →
+      (c.toList.getD i fixed = (hideC (fixed := fixed) qs c).toList.getD i fixed) ∧
+      msg.toList.getD i zeroSym = msg.toList.getD i zeroSym := by
+    intro i hi ho
+    refine ⟨?_, rfl⟩
+    rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, hideC_getElem qs c i hi ho]
+  let ρ := leafSwap (rc := rc) (sb := sb) hfit.1 (fun i => c.toList.getD i fixed)
+    (fun i => (hideC (fixed := fixed) qs c).toList.getD i fixed) (fun i => msg.toList.getD i zeroSym)
+    (fun i => msg.toList.getD i zeroSym)
+  let K : QueryLog (byteOracle κ) → PMF Bool := fun L => Oracle.hit (hidPts msg c qs)
+    (obs (evalAt (tableFn L) (pm.honest msg c qs))) (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) L)
+  have hK : LookupInv K := by
+    intro L₁ L₂ h
+    have : tableFn L₁ = tableFn L₂ := funext fun x => by simp only [tableFn, h]
+    simp only [K, this]
+    exact hit_congr _ _ (eraseL_congr _ h)
+  have hstep : ∀ T : QueryLog (byteOracle κ), Oracle.hit (hidPts msg c qs)
+      (obs (evalAt (tableFn T) (pm.honest msg (hideC qs c) qs)))
+      (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) T) = K (rename ρ T) := by
+    intro T
+    have hv : evalAt (tableFn (rename ρ T)) (pm.honest msg c qs) =
+        evalAt (tableFn T) (pm.honest msg (hideC qs c) qs) := by
+      rw [tableFn_rename ρ (leafSwap_symm _ _ _ _ _)]
+      refine view_gen pm hck hcoins _ _ msg msg c (hideC qs c) qs ?_ ?_ ?_
+      · intro i h1 _ h3 h4
+        have hi : i < n := by rw [Vector.length_toList] at h1; exact h1
+        have e := leafSwap_a (rc := rc) (sb := sb) hfit.1 (fun i => c.toList.getD i fixed)
+          (fun i => (hideC (fixed := fixed) qs c).toList.getD i fixed)
+          (fun i => msg.toList.getD i zeroSym) (fun i => msg.toList.getD i zeroSym) i hi
+        simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1,
+          List.getElem?_eq_getElem h3, List.getElem?_eq_getElem h4, Option.getD_some] at e
+        exact congrArg (tableFn T) e
+      · intro t ht bs
+        exact congrArg (tableFn T) (leafSwap_int hfit.1 _ _ _ _ hfit.2 t ht bs)
+      · intro j hj
+        exact (hideC_getElem qs c j.val j.isLt (List.mem_map_of_mem hj)).symm
+    show _ = Oracle.hit (hidPts msg c qs) (obs (evalAt (tableFn (rename ρ T)) (pm.honest msg c qs)))
+      (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) (rename ρ T))
+    rw [hv]
+    exact hit_congr _ _ (eraseL_leafSwap hfit.1 _ _ _ _ qs hopen T).symm
+  refine Eq.trans ?_ (congrArg (fun f => (presample (eqDset pm).toList []).bind f) (funext hstep)).symm
+  have hρD : ∀ x, ρ x ∈ (eqDset pm).toList ↔ x ∈ (eqDset pm).toList :=
+    leafSwap_D pm hfit.1 (fun i => c.toList.getD i fixed)
+      (fun i => (hideC (fixed := fixed) qs c).toList.getD i fixed) (fun i => msg.toList.getD i zeroSym)
+      (fun i => msg.toList.getD i zeroSym)
+  exact (presample_rename_inv (F := K) ρ (eqDset pm).toList (Finset.nodup_toList _) hρD hK).symm
+
+/-- **Programmable equivocation with the salt-guessing error alone.** The
+tight equivocator (`simCommit`, `simOpen₂`) is `n·q/2^s`-close to the honest
+world, with no detour through a privacy simulator. -/
+theorem progEquivocation_tight (hck : ∀ H, pm.ckAt H = ⟨rc.at H, romLeaf H sb, n, fixed⟩)
+    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (hfit : n < 256 ^ 8 ∧ rc.arities.length < 256 ^ 2) (hsalt : Function.Injective sb)
+    (huniform : ∀ a b, pm.honestCoins a = pm.honestCoins b) (q : Nat) :
+    ProgEquivocation pm q ((n * q : ℝ≥0∞) / 2 ^ s) := by
+  classical
+  refine ⟨Coins × QueryLog (byteOracle κ), simCommit pm, simOpen₂ pm hfit.1, fun msg qs obs hw => ?_⟩
+  dsimp only
+  have hpost : ∀ (qs : Batch n) (L₁ L₂ : QueryLog (byteOracle κ)), L₁.lookup = L₂.lookup →
+      (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) L₁).lookup =
+        (eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) L₂).lookup :=
+    fun qs _ _ h => eraseL_congr _ h
+  erw [ideal_eq_table pm (fun qs L => eraseL (unopPts (rc := rc) (sb := sb) (m := m) qs) L) hpost
+    hck hcoins hfit msg qs obs]
+  set D := (eqDset pm).toList with hD
+  set U := unopPts (rc := rc) (sb := sb) (m := m) qs with hU
+  have hDnd : D.Nodup := Finset.nodup_toList _
+  let E : Coins → Set (List UInt8) := fun c => U \ hidPts msg c qs
+  let D1 : Coins → List (List UInt8) := fun c =>
+    D.filter fun x => !(@decide (x ∈ E c) (Classical.propDecidable _))
+  let v : Coins → QueryLog (byteOracle κ) → View (BasedScheme (BK (m := m) rc n sb fixed H₀)) :=
+    fun c L => evalAt (tableFn L) (pm.honest msg c qs)
+  let ν : PMF (Coins × QueryLog (byteOracle κ)) :=
+    pm.honestCoins.bind fun c => (presample (D1 c) []).map fun T => (c, T)
+  have hν : ∀ f : Coins × QueryLog (byteOracle κ) → PMF Bool,
+      ν.bind f = pm.honestCoins.bind fun c => (presample (D1 c) []).bind fun T => f (c, T) := by
+    intro f; simp only [ν, PMF.bind_bind, PMF.bind_map]; rfl
+  have hEU : ∀ c x, x ∈ E c → x ∈ U := fun _ _ h => h.1
+  -- the inner part of a split table agrees with the outer part off `E c`
+  have hview : ∀ c (T T₁ : QueryLog (byteOracle κ)),
+      (∀ x ∉ E c, T.lookup x = T₁.lookup x) → v c T = v c T₁ :=
+    fun c T T₁ h => view_out pm hck hcoins hfit msg c qs T T₁ h
+  have hvinv : ∀ c (L₁ L₂ : QueryLog (byteOracle κ)), L₁.lookup = L₂.lookup → v c L₁ = v c L₂ := by
+    intro c L₁ L₂ h
+    have : tableFn L₁ = tableFn L₂ := funext fun x => by simp only [tableFn, h]
+    simp only [v, this]
+  have hEr : ∀ c (T T₁ : QueryLog (byteOracle κ)), (∀ x ∉ E c, T.lookup x = T₁.lookup x) →
+      (eraseL U T).lookup = (eraseL U T₁).lookup := by
+    intro c T T₁ h
+    funext x
+    erw [lookup_eraseL (σ := byteOracle κ), lookup_eraseL (σ := byteOracle κ)]
+    split_ifs with hx
+    · rfl
+    · exact h x fun h' => hx h'.1
+  -- the real world
+  have hreal : (pm.honestCoins.bind fun c => AdaptiveComp.simulateQ ((pm.honest msg c qs).bind obs)) =
+      ν.bind fun w => AdaptiveComp.simulateQFrom (obs (v w.1 w.2)) (eraseL (E w.1) w.2) := by
+    rw [hν]
+    congr 1; funext c
+    rw [eager _ obs D hDnd fun x hx => Finset.mem_toList.mpr (mem_eqDset_points pm msg c qs x hx)]
+    refine presample_split_eq (σ := byteOracle κ)
+      (K := fun T => AdaptiveComp.simulateQFrom (obs (v c T)) T)
+      (K' := fun T => AdaptiveComp.simulateQFrom (obs (v c T)) (eraseL (E c) T)) D (E c) ?_ ?_
+    · intro L₁ L₂ h
+      show AdaptiveComp.simulateQFrom (obs (v c L₁)) L₁ = AdaptiveComp.simulateQFrom (obs (v c L₂)) L₂
+      rw [hvinv c L₁ L₂ h]
+      exact simulateQFrom_lookupInv _ _ _ h
+    · intro T₁ hT₁
+      have hout := split_out (σ := byteOracle κ) D (E c) hT₁
+      rw [bind_congr_support _ _ (fun T => AdaptiveComp.simulateQFrom (obs (v c T₁)) T)
+        fun T hT => by
+          show AdaptiveComp.simulateQFrom (obs (v c T)) T = _
+          rw [hview c T T₁ (split_agree (σ := byteOracle κ) D (E c) hT)]]
+      rw [presample_simulateQFrom _ _ _ (hDnd.filter _) fun d hd =>
+        hout d (of_decide_eq_true (List.mem_filter.mp hd).2)]
+      refine simulateQFrom_lookupInv _ _ _ (funext fun x => ?_)
+      erw [lookup_eraseL (σ := byteOracle κ)]
+      split_ifs with hx
+      · exact hout x hx
+      · rfl
+  -- the ideal world
+  have hideal : (pm.honestCoins.bind fun c => (presample D []).bind fun T =>
+        AdaptiveComp.simulateQFrom
+          (obs (evalAt (tableFn T) (pm.honest (update qs (VCContract.values msg qs)) c qs))) (eraseL U T)) =
+      ν.bind fun w => AdaptiveComp.simulateQFrom (obs (v w.1 w.2)) (eraseL U w.2) := by
+    rw [hν]
+    congr 1; funext c
+    refine (ideal_tau pm hck hcoins hfit msg qs obs c).trans ?_
+    refine presample_split_eq (σ := byteOracle κ)
+      (K := fun T => AdaptiveComp.simulateQFrom (obs (v c T)) (eraseL U T))
+      (K' := fun T => AdaptiveComp.simulateQFrom (obs (v c T)) (eraseL U T)) D (E c) ?_ ?_
+    · intro L₁ L₂ h
+      show AdaptiveComp.simulateQFrom (obs (v c L₁)) (eraseL U L₁) =
+        AdaptiveComp.simulateQFrom (obs (v c L₂)) (eraseL U L₂)
+      rw [hvinv c L₁ L₂ h]
+      exact simulateQFrom_lookupInv _ _ _ (eraseL_congr _ h)
+    · intro T₁ _
+      refine presample_bind_const _ _ _ fun T hT => ?_
+      have hag := split_agree (σ := byteOracle κ) D (E c) hT
+      show AdaptiveComp.simulateQFrom (obs (v c T)) (eraseL U T) =
+        AdaptiveComp.simulateQFrom (obs (v c T₁)) (eraseL U T₁)
+      rw [hview c T T₁ hag]
+      exact simulateQFrom_lookupInv _ _ _ (hEr c T T₁ hag)
+  -- the bad event
+  have hhit : ∀ c, ((presample (D1 c) []).bind fun T =>
+        Oracle.hit (hidPts msg c qs) (obs (v c T)) (eraseL U T)) =
+      (presample D []).bind fun T =>
+        Oracle.hit (hidPts msg c qs) (obs (evalAt (tableFn T) (pm.honest msg (hideC qs c) qs)))
+          (eraseL U T) := by
+    intro c
+    refine Eq.trans ?_ (hit_rho pm hck hcoins hfit msg qs obs c)
+    refine (presample_split_eq (σ := byteOracle κ)
+      (K := fun T => Oracle.hit (hidPts msg c qs) (obs (v c T)) (eraseL U T))
+      (K' := fun T => Oracle.hit (hidPts msg c qs) (obs (v c T)) (eraseL U T)) D (E c) ?_ ?_).symm
+    · intro L₁ L₂ h
+      show Oracle.hit _ (obs (v c L₁)) (eraseL U L₁) = Oracle.hit _ (obs (v c L₂)) (eraseL U L₂)
+      rw [hvinv c L₁ L₂ h]
+      exact hit_congr _ _ (eraseL_congr _ h)
+    · intro T₁ _
+      refine presample_bind_const _ _ _ fun T hT => ?_
+      have hag := split_agree (σ := byteOracle κ) D (E c) hT
+      show Oracle.hit _ (obs (v c T)) (eraseL U T) = Oracle.hit _ (obs (v c T₁)) (eraseL U T₁)
+      rw [hview c T T₁ hag]
+      exact hit_congr _ _ (hEr c T T₁ hag)
+  have hA : Fintype.card (List.Vector Bool s) = 2 ^ s := by simp [card_vector]
+  have hε : (ν.bind fun w => Oracle.hit (hidPts msg w.1 qs) (obs (v w.1 w.2)) (eraseL U w.2)) true ≤
+      (n * q : ℝ≥0∞) / 2 ^ s := by
+    rw [hν]
+    rw [show (fun c => (presample (D1 c) []).bind fun T =>
+        Oracle.hit (hidPts msg (c, T).1 qs) (obs (v (c, T).1 (c, T).2)) (eraseL U (c, T).2)) =
+      fun c => (presample D []).bind fun T =>
+        Oracle.hit (hidPts msg c qs) (obs (evalAt (tableFn T) (pm.honest msg (hideC qs c) qs)))
+          (eraseL U T) from funext hhit]
+    rw [PMF.bind_comm]
+    refine Oracle.bind_apply_le _ fun T => ?_
+    have henc : ∀ j : Unop qs, Function.Injective fun b : List.Vector Bool s =>
+        leafPt rc n sb j.1.val b ((show Vector (Vector UInt8 m) n from msg).get j.1) := by
+      intro j b b' h
+      simp only [leafPt] at h
+      exact hsalt (List.append_cancel_left (List.append_cancel_right h))
+    have hvw : ∀ (j : Unop qs) (t : Vector (List.Vector Bool s) n) (b : List.Vector Bool s),
+        hideC (m := m) (rc := rc) (sb := sb) (fixed := fixed) (H₀ := H₀) qs (t.set j.1.val b j.1.isLt) =
+          hideC (m := m) (rc := rc) (sb := sb) (fixed := fixed) (H₀ := H₀) qs t := by
+      intro j t b
+      simp only [hideC]
+      congr 1; funext k
+      split_ifs with hk
+      · refine Vector.getElem_set_ne _ _ fun e => j.2 ?_
+        rw [e]; exact hk
+      · rfl
+    refine (Oracle.hit_guess_salted (σ := byteOracle κ) (A := List.Vector Bool s) (ι := Unop qs)
+      pm.honestCoins huniform (hideC (m := m) (rc := rc) (sb := sb) (fixed := fixed) (H₀ := H₀) qs) Subtype.val
+      (fun j b => leafPt rc n sb j.1.val b ((show Vector (Vector UInt8 m) n from msg).get j.1))
+      henc hvw (fun c' => obs (evalAt (tableFn T) (pm.honest msg c' qs))) (fun _ => eraseL U T)
+      (fun _ => hw _)).trans ?_
+    have hι : Fintype.card (Unop qs) ≤ n :=
+      (Fintype.card_le_of_injective _ Subtype.val_injective).trans (Fintype.card_fin n).le
+    rw [hA]
+    calc (q : ℝ≥0∞) * ((Fintype.card (Unop qs) : ℝ≥0∞) * (((2 ^ s : ℕ) : ℝ≥0∞))⁻¹)
+        ≤ (q : ℝ≥0∞) * ((n : ℝ≥0∞) * (((2 ^ s : ℕ) : ℝ≥0∞))⁻¹) := by
+          gcongr
+      _ = (n * q : ℝ≥0∞) / 2 ^ s := by
+          rw [div_eq_mul_inv]; push_cast; ring
+  have hL : ∀ w : Coins × QueryLog (byteOracle κ), ∀ x ∉ hidPts msg w.1 qs,
+      (eraseL (E w.1) w.2).lookup x = (eraseL U w.2).lookup x := by
+    intro w x hx
+    erw [lookup_eraseL (σ := byteOracle κ), lookup_eraseL (σ := byteOracle κ)]
+    split_ifs with h1 h2 h2
+    · rfl
+    · exact absurd h1.1 h2
+    · exact absurd ⟨h2, hx⟩ h1
+    · rfl
+  rw [hreal]
+  erw [hideal]
+  exact Oracle.untilBad_bind (σ := byteOracle κ) ν (fun w => hidPts msg w.1 qs)
+    (fun w => obs (v w.1 w.2)) (fun w => obs (v w.1 w.2)) (fun w => eraseL (E w.1) w.2)
+    (fun w => eraseL U w.2) (fun w => Oracle.SameUntil.refl _ _) (fun w x hx => hL w x hx) true hε
 
 end Equivocator
 
@@ -1524,5 +2184,49 @@ theorem equivocation_prom {m s : Nat} (r : RomConfig κ) (n : Nat) (saltBytes : 
     ProgEquivocation pm q
       (2 * ((n * q : ℝ≥0∞) / 2 ^ s + ((r.at H₀).vertexCount n * q : ℝ≥0∞) / 2 ^ κ)) :=
   Equiv.progEquivocation_of_privacy pm hck hcoins hfit hpriv
+
+/-- **Equivocation, closed** (twice the privacy error): `equivocation_prom`
+applied to `privacy_rom'`. No privacy hypothesis. -/
+theorem equivocation_prom_closed {m s : Nat} (r : RomConfig κ) (n : Nat)
+    (saltBytes : List.Vector Bool s → List UInt8)
+    (hsalt : Function.Injective saltBytes) (fixed : List.Vector Bool s) {H₀ : List UInt8 → Digest κ}
+    (vm : VerifierModel (basedInstance (⟨r.at H₀, romLeaf (m := m) H₀ saltBytes, n, fixed⟩ :
+      BasedKey (Digest κ) (Vector UInt8 m) (List.Vector Bool s))) (VectorCommitment.Probability.byteOracle κ))
+    (hvk : ∀ H, vm.vkAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
+    (pm : ProverModel _ vm) (hck : ∀ H, pm.ckAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
+    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (hfit : n < 256 ^ 8 ∧ r.arities.length < 256 ^ 2)
+    (huniform : ∀ a b, pm.honestCoins a = pm.honestCoins b) (q : Nat) :
+    ProgEquivocation pm q
+      (2 * ((n * q : ℝ≥0∞) / 2 ^ s + ((r.at H₀).vertexCount n * q : ℝ≥0∞) / 2 ^ κ)) :=
+  equivocation_prom r n saltBytes hsalt fixed vm hvk pm hck hcoins hfit huniform q
+    (privacy_rom' r n saltBytes hsalt fixed vm hvk pm hck hcoins hfit huniform q)
+
+theorem ProgEquivocation.mono {W : Type} [HidingVectorCommitment W] {I : Instance W} {σ : OracleSpec}
+    {vm : VerifierModel I σ} {pm : ProverModel I vm} {q : Nat} {ε ε' : ℝ≥0∞} (hε : ε ≤ ε')
+    (h : ProgEquivocation pm q ε) : ProgEquivocation pm q ε' := by
+  obtain ⟨S, sc, so, h⟩ := h
+  refine ⟨S, sc, so, fun msg qs obs hw => ?_⟩
+  obtain ⟨h1, h2⟩ := h msg qs obs hw
+  exact ⟨h1.trans (add_le_add le_rfl hε), h2.trans (add_le_add le_rfl hε)⟩
+
+/-- **Equivocation with the book's error** (book, Lemma "equivocation"), in
+the programmable random-oracle model: error `n·q/2^s + V·q/2^κ`, the hiding
+error of `privacy_rom'` itself (in fact `n·q/2^s` suffices,
+`Equiv.progEquivocation_tight`). Closed: no privacy hypothesis. -/
+theorem equivocation_prom_tight {m s : Nat} (r : RomConfig κ) (n : Nat)
+    (saltBytes : List.Vector Bool s → List UInt8)
+    (hsalt : Function.Injective saltBytes) (fixed : List.Vector Bool s) {H₀ : List UInt8 → Digest κ}
+    (vm : VerifierModel (basedInstance (⟨r.at H₀, romLeaf (m := m) H₀ saltBytes, n, fixed⟩ :
+      BasedKey (Digest κ) (Vector UInt8 m) (List.Vector Bool s))) (VectorCommitment.Probability.byteOracle κ))
+    (_hvk : ∀ H, vm.vkAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
+    (pm : ProverModel _ vm) (hck : ∀ H, pm.ckAt H = ⟨r.at H, romLeaf H saltBytes, n, fixed⟩)
+    (hcoins : ∀ H c, (pm.coinsAt H c).toList = c.toList)
+    (hfit : n < 256 ^ 8 ∧ r.arities.length < 256 ^ 2)
+    (huniform : ∀ a b, pm.honestCoins a = pm.honestCoins b) (q : Nat) :
+    ProgEquivocation pm q
+      ((n * q : ℝ≥0∞) / 2 ^ s + ((r.at H₀).vertexCount n * q : ℝ≥0∞) / 2 ^ κ) :=
+  ProgEquivocation.mono le_self_add
+    (Equiv.progEquivocation_tight pm hck hcoins hfit hsalt huniform q)
 
 end ArkMc
