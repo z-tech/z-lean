@@ -43,12 +43,7 @@ theorem lookup_append_of_lookup {L : QueryLog σ} {d : σ.Domain} {r : σ.Range}
     (L.append d r).lookup x = some y := by
   have hne : d ≠ x := by
     rintro rfl; rw [hd] at h; cases h
-  simp only [QueryLog.lookup, QueryLog.append, List.find?_cons] at h ⊢
-  simp [hne, h]
-
-theorem lookup_append_self (L : QueryLog σ) (d : σ.Domain) (r : σ.Range) :
-    (L.append d r).lookup d = some r := by
-  simp [QueryLog.lookup, QueryLog.append]
+  rw [LazyOracle.lookup_append, if_neg hne, h]
 
 /-- A finished lazy run: the final log extends the starting one, and answers
 every query of the run with the run's answers. -/
@@ -76,7 +71,7 @@ theorem evalLog_of_run (c : AdaptiveComp σ γ) :
       obtain ⟨r, _, hpr⟩ := hp
       obtain ⟨h1, h2⟩ := ih r (L₀.append d r) p hpr
       refine ⟨?_, fun x y hxy => h2 x y (lookup_append_of_lookup hlk hxy)⟩
-      simp only [evalLog, h2 d r (lookup_append_self L₀ d r), Option.bind_some, h1]
+      simp only [evalLog, h2 d r (by rw [LazyOracle.lookup_append, if_pos rfl]), Option.bind_some, h1]
 
 /-- An oracle that agrees with the log. -/
 def Agrees (H : σ.Domain → σ.Range) (L : QueryLog σ) : Prop := ∀ x y, L.lookup x = some y → H x = y
