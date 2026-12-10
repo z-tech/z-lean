@@ -172,8 +172,8 @@ end Equivocation
 
 /-! Equivocation as defined above (a simulator that cannot program the oracle)
 is false for the based construction: `Equiv.equivocation_rom_false` in
-`Equivocation.lean`. The book's proof programs the oracle; the programmable form
-`ProgEquivocation` is proved there with the book's error
+`EquivocationCounter.lean`. The book's proof programs the oracle; the programmable form
+`ProgEquivocation` is proved in `Equivocation.lean` with the book's error
 (`equivocation_prom_tight`) and with `n·q/2^s` alone (`Equiv.progEquivocation_tight`). -/
 
 end ArkMc

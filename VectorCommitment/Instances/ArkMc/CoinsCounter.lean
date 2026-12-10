@@ -10,7 +10,7 @@ faithful: `coinsAt H c := if H z = H₀ z then c else fixedSalts` for a point
 resulting salts. Under the lazy oracle `H z ≠ H₀ z` with probability
 `1 - 2^-κ`, and then the salts are the public `fixedSalts`.
 
-The instance (the one of `Equiv.Counter` in `Equivocation.lean`, rebuilt here so
+The instance (the one of `Equiv.Counter` in `EquivocationCounter.lean`, rebuilt here so
 that this file depends on `Security.lean` only): one symbol (`n = 1`, `m = 1`),
 no internal level (the leaf digest is the cap, so `vertexCount = 0`), cap width
 1, `s = 2`, `κ = 8`. It satisfies every other hypothesis of `privacy_rom'`,
