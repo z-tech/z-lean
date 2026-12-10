@@ -10,6 +10,9 @@ import VectorCommitment.Instances.ArkMc.Security
 import VectorCommitment.Instances.ArkMc.RomVerify
 import VectorCommitment.Instances.ArkMc.BindingRom
 import VectorCommitment.Instances.ArkMc.Extract
+import VectorCommitment.Instances.ArkMc.PrivacyTrees
+import VectorCommitment.Instances.ArkMc.PrivacyForest
+import VectorCommitment.Instances.ArkMc.PrivacyInstance
 import VectorCommitment.Instances.ArkMc.Privacy
 import VectorCommitment.Instances.ArkMc.Equivocation
 import VectorCommitment.Instances.ArkMc.CoinsCounter
