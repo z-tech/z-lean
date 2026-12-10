@@ -220,21 +220,6 @@ section Generic
 
 variable {σ : OracleSpec}
 
-theorem lookup_append (L : QueryLog σ) (d : σ.Domain) (r : σ.Range) (x : σ.Domain) :
-    (L.append d r).lookup x = if d = x then some r else L.lookup x := by
-  by_cases h : d = x
-  · subst h; simp [QueryLog.lookup, QueryLog.append]
-  · simp [QueryLog.lookup, QueryLog.append, h]
-
-theorem run_call_of_some {α : Type} {d : σ.Domain} {k : σ.Range → AdaptiveComp σ α}
-    {L : QueryLog σ} {r : σ.Range} (h : L.lookup d = some r) : (call d k).run L = (k r).run L := by
-  rw [run, h]
-
-theorem run_call_of_none {α : Type} {d : σ.Domain} {k : σ.Range → AdaptiveComp σ α}
-    {L : QueryLog σ} (h : L.lookup d = none) :
-    (call d k).run L = (uniformAnswer σ.Range).bind fun r => (k r).run (L.append d r) := by
-  rw [run, h]
-
 /-- Two queries `P`, `Q` fresh in `L`; accept iff the answers agree (`f` decides equality). -/
 theorem two_step (f : σ.Range → σ.Range → Bool) (hf : ∀ a b, f a b = true ↔ a = b)
     (L : QueryLog σ) (P Q : σ.Domain) (hP : L.lookup P = none) (hQ : L.lookup Q = none) :
