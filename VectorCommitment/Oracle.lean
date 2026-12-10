@@ -1,3 +1,4 @@
+import VectorCommitment.Oracle.RandomOracle
 import VectorCommitment.Oracle.Basic
 import VectorCommitment.Oracle.UntilBad
 import VectorCommitment.Oracle.Guessing

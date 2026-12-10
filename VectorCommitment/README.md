@@ -26,11 +26,10 @@ import VectorCommitment
 | Directory | Content |
 |---|---|
 | [`Contract.lean`](Contract.lean), [`Contract/`](Contract/) | `VCContract`: the contract, `NonHiding` (completeness, position binding, extractability) and `Hiding` (adds hiding and equivocation). What a client reads. See [`CONTRACT.md`](CONTRACT.md) |
-| [`Oracle/`](Oracle/) | The lazy random oracle: identical until bad, guessing, eager sampling, answering from a log, the adaptive collision bound, and the binding and extraction games from log events |
+| [`Oracle/`](Oracle/) | The lazy random oracle: identical until bad, guessing, eager sampling, answering from a log, the adaptive collision bound, and the binding and extraction games from log events; `RandomOracle.lean`, the random-oracle model that Kilian imports |
 | [`Instances/ArkMc/`](Instances/ArkMc/) | ark-mc: the construction (`Spec/`), its deterministic properties (`Deterministic/`), random-oracle binding and extraction (`Rom/`), hiding and equivocation (`Hiding/`), the necessity results (`Counterexamples/`), and `Implements.lean`, the proof that it implements the contract. See [`ARK_MC.md`](ARK_MC.md) |
 | [`Instances/SeparatedForest/`](Instances/SeparatedForest/) | The separated forest: its construction, its path lemma, the contract instance and its byte sizes |
 | [`Src/`](Src/) | The `VectorCommitment` and `HidingVectorCommitment` classes |
-| [`Properties/`](Properties/) | The random-oracle model `Probability/RandomOracle.lean`, at this path because Kilian imports it |
 | [`Tests/`](Tests/) | `native_decide` tests of the separated forest, including a BLAKE3 fixture. A separate Lake library, `VectorCommitmentTests`, not imported by `VectorCommitment` |
 
 ## Status

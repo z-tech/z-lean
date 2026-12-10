@@ -4,7 +4,7 @@ Copyright (c) 2026 LeanStuff contributors. All rights reserved.
 import Kilian.Src.Construction
 import Kilian.Src.Honest
 import PCP.Src.Security.Soundness
-import VectorCommitment.Properties.Probability.RandomOracle
+import VectorCommitment.Oracle.RandomOracle
 
 /-!
 # Kilian argument adversary — two-phase OracleComp

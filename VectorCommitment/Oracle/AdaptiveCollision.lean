@@ -1,4 +1,4 @@
-import VectorCommitment.Properties.Probability.RandomOracle
+import VectorCommitment.Oracle.RandomOracle
 import Mathlib.Data.Fintype.Vector
 import Mathlib.Algebra.BigOperators.Intervals
 import Mathlib.Order.Interval.Finset.Fin
