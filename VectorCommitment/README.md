@@ -47,14 +47,14 @@ What is proved and builds:
 
 What is not proved:
 
-- **Random-oracle security of the Merkle tree.** The binding, hiding, extractability and
-  equivocation bounds in `Properties/Probability/Instances/` are `sorry` (9 in total), as is
-  `birthdayBound` in `Properties/Probability/Collision.lean`. No Merkle construction is yet
-  proved to meet `VCContract.PositionBinding`.
+- **Random-oracle security of the generic Merkle tree.** No random-oracle instance of the
+  `Src/Security` classes is provided for it (the former placeholder instances, whose fields
+  were `sorry`, were removed), and it is not yet proved to meet `VCContract.PositionBinding`.
 - **Distributional hiding.** `mt_privacy` is a `True` placeholder.
 
-`ROADMAP.md` says only one `sorry` remains; that is out of date.
+`VectorCommitment` contains no `sorry`. `ROADMAP.md` records the milestone history and its
+`sorry` counts are out of date.
 
-CI builds the whole library (`lake build VectorCommitment`). It does not scan it for `sorry`,
-because of the bounds above. `mt_binding`, `check_iff` and `mt_multi_extractability` depend only on
+CI builds the whole library (`lake build VectorCommitment`). It does not yet scan it for `sorry`.
+`mt_binding`, `check_iff` and `mt_multi_extractability` depend only on
 Lean's standard axioms.

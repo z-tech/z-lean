@@ -25,7 +25,9 @@ compose with Fiat–Shamir (round-by-round knowledge soundness), per
 [eprint 2024/1434, Untangling the Security of Kilian's Protocol].
 
 Model-specific instances live under:
-  * `VectorCommitment/Properties/Probability/Instances/ExtractabilityROM.lean`
+  * random-oracle model: none yet (a placeholder instance whose fields were
+    `sorry` was removed; z-tech/z-lean#41 proves
+    random-oracle bounds against `VCContract` for ark-mc's construction)
   * `VectorCommitment/Properties/StandardModel/Instances/…`            (reserved)
 -/
 

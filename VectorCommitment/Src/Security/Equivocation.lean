@@ -33,7 +33,9 @@ achieve equivocation in the standard model under their own algebraic
 assumptions.
 
 Model-specific instances live under:
-  * `VectorCommitment/Properties/Probability/Instances/EquivocationROM.lean`
+  * random-oracle model: none yet (a placeholder instance whose fields were
+    `sorry` was removed; z-tech/z-lean#41 proves
+    random-oracle bounds against `VCContract` for ark-mc's construction)
   * `VectorCommitment/Properties/StandardModel/Instances/EquivocationPedersen.lean`
         (reserved — would require Pedersen, not Merkle)
 -/

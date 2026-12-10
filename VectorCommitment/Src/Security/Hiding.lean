@@ -24,7 +24,9 @@ complexity in the compiled protocol). The bound captures both `Q` (the
 number of openings) and `q` (the underlying oracle/computational budget).
 
 Model-specific instances live under:
-  * `VectorCommitment/Properties/Probability/Instances/HidingROM.lean`
+  * random-oracle model: none yet (a placeholder instance whose fields were
+    `sorry` was removed; z-tech/z-lean#41 proves
+    random-oracle bounds against `VCContract` for ark-mc's construction)
   * `VectorCommitment/Properties/StandardModel/Instances/…`        (reserved)
 -/
 
