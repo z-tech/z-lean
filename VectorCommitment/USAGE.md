@@ -5,7 +5,7 @@ For ark-mc, the construction that implements the whole contract, see
 
 ## Commit and open rows across several Merkle trees
 
-Import `VectorCommitment.Src.Merkle.SeparatedForest` for the draft's **based binary**
+Import `VectorCommitment.Instances.SeparatedForest` for the draft's **based binary**
 construction with one perfect tree per domain range. Use `SeparatedForest.Profile r d`
 to fix the row width, digest width, protocol ID, ordered tree depths and session IDs,
 and the leaf and parent hash functions. Query positions are zero-based in the
@@ -36,11 +36,11 @@ theorem for the separated forest remain proof obligations.
 
 ## Collision bound
 
-The [adaptive oracle bound](Oracle/AdaptiveCollision.lean) ports
+The [adaptive oracle bound](Oracle/AdaptiveCollision.lean), `coupling_trace_le_collisionBound`, ports
 ajhavlin’s PR #31 proof to an oracle over serialized byte strings. For at most
 `q` distinct inputs and uniform κ-bit answers, the probability of a collision is
-at most `q(q−1)/2^(κ+1)`. The [separated path lemma](Instances/SeparatedForest/Path.lean)
-shows that two recorded paths opening different rows at the same position under one
+at most `q(q−1)/2^(κ+1)`. The [separated path lemma](Instances/SeparatedForest/Path.lean),
+`collision_of_conflicting_paths`, shows that two recorded paths opening different rows at the same position under one
 root contain a collision. Applying the bound to the forest requires proving that the
 batch verifier records such a path for each queried row and accounting for all oracle
 queries by the adversary and both verification runs.
