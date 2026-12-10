@@ -87,12 +87,6 @@ variable {σ : OracleSpec} {α : Type}
 
 /-! ## Lazy random-oracle lemmas -/
 
-theorem lookup_append (L : QueryLog σ) (d : σ.Domain) (r : σ.Range) (x : σ.Domain) :
-    (L.append d r).lookup x = if d = x then some r else L.lookup x := by
-  by_cases h : d = x
-  · subst h; simp [QueryLog.lookup, QueryLog.append]
-  · simp [QueryLog.lookup, QueryLog.append, h]
-
 /-- `run` depends on the starting log only through its lookups (result marginal). -/
 theorem run_congr (c : AdaptiveComp σ α) : ∀ (L₁ L₂ : QueryLog σ), L₁.lookup = L₂.lookup →
     (c.run L₁).map Prod.fst = (c.run L₂).map Prod.fst := by
@@ -107,7 +101,7 @@ theorem run_congr (c : AdaptiveComp σ α) : ∀ (L₁ L₂ : QueryLog σ), L₁
     | none =>
       simp only [PMF.map_bind]
       congr 1; funext r
-      exact ih r _ _ (by funext x; simp only [lookup_append, h])
+      exact ih r _ _ (by funext x; simp only [Oracle.lookup_append, h])
 
 /-- Pre-sampling one fresh point does not change the result distribution. -/
 theorem presample_one (c : AdaptiveComp σ α) : ∀ (L : QueryLog σ) (d : σ.Domain), L.lookup d = none →
@@ -123,7 +117,7 @@ theorem presample_one (c : AdaptiveComp σ α) : ∀ (L : QueryLog σ) (d : σ.D
     cases hL : L.lookup d' with
     | some r =>
       have : ∀ h, (L.append d h).lookup d' = some r := by
-        intro h; rw [lookup_append]; split_ifs with e
+        intro h; rw [Oracle.lookup_append]; split_ifs with e
         · subst e; rw [hd] at hL; cases hL
         · exact hL
       simp only [this]
@@ -131,17 +125,17 @@ theorem presample_one (c : AdaptiveComp σ α) : ∀ (L : QueryLog σ) (d : σ.D
     | none =>
       by_cases e : d' = d
       · subst e
-        simp only [lookup_append, ite_true, PMF.map_bind]
+        simp only [Oracle.lookup_append, ite_true, PMF.map_bind]
       · have h1 : ∀ h, (L.append d h).lookup d' = none := by
-          intro h; rw [lookup_append, ite_eq_right (Ne.symm e)]; exact hL
+          intro h; rw [Oracle.lookup_append, ite_eq_right (Ne.symm e)]; exact hL
         simp only [h1, PMF.map_bind]
         have h2 : ∀ r, (L.append d' r).lookup d = none := by
-          intro r; rw [lookup_append, ite_eq_right e]; exact hd
+          intro r; rw [Oracle.lookup_append, ite_eq_right e]; exact hd
         simp only [fun r => ih r (L.append d' r) d (h2 r)]
         rw [PMF.bind_comm]
         congr 1; funext h; congr 1; funext r
         exact run_congr _ _ _ (by
-          funext x; simp only [lookup_append]
+          funext x; simp only [Oracle.lookup_append]
           by_cases h3 : d' = x <;> by_cases h4 : d = x <;> simp_all)
 
 /-- Sample fresh uniform answers for the points `ds`, in order, onto `L`. -/
@@ -162,7 +156,7 @@ theorem presample_run (c : AdaptiveComp σ α) : ∀ (ds : List σ.Domain) (L : 
     congr 1; funext h
     refine ih _ (List.nodup_cons.mp hnd).2 fun d' hd' => ?_
     have : d ≠ d' := fun e => (List.nodup_cons.mp hnd).1 (e ▸ hd')
-    rw [lookup_append, ite_eq_right this]; exact hL d' (by simp [hd'])
+    rw [Oracle.lookup_append, ite_eq_right this]; exact hL d' (by simp [hd'])
 
 theorem presample_lookup_not_mem : ∀ (ds : List σ.Domain) (L T : QueryLog σ),
     T ∈ (presample ds L).support → ∀ x ∉ ds, T.lookup x = L.lookup x := by
@@ -173,7 +167,7 @@ theorem presample_lookup_not_mem : ∀ (ds : List σ.Domain) (L T : QueryLog σ)
     intro L T hT x hx
     simp only [presample, PMF.support_bind, Set.mem_iUnion] at hT
     obtain ⟨h, _, hT⟩ := hT
-    rw [ih _ _ hT x (fun m => hx (by simp [m])), lookup_append,
+    rw [ih _ _ hT x (fun m => hx (by simp [m])), Oracle.lookup_append,
       ite_eq_right (fun e => hx (by simp [e]))]
 
 theorem presample_lookup_mem : ∀ (ds : List σ.Domain) (L T : QueryLog σ),
@@ -189,7 +183,7 @@ theorem presample_lookup_mem : ∀ (ds : List σ.Domain) (L T : QueryLog σ),
     · exact ih _ _ hT x hm
     · have : x = d := by simpa [hm] using hx
       subst this
-      exact ⟨h, by rw [presample_lookup_not_mem _ _ _ hT x hm, lookup_append, ite_eq_left rfl]⟩
+      exact ⟨h, by rw [presample_lookup_not_mem _ _ _ hT x hm, Oracle.lookup_append, ite_eq_left rfl]⟩
 
 /-- Runs only extend the cache. -/
 theorem run_lookup_of_mem (c : AdaptiveComp σ α) : ∀ (L : QueryLog σ) (p : α × QueryLog σ),
@@ -206,7 +200,7 @@ theorem run_lookup_of_mem (c : AdaptiveComp σ α) : ∀ (L : QueryLog σ) (p : 
       simp only [PMF.support_bind, Set.mem_iUnion] at hp
       obtain ⟨r, _, hp⟩ := hp
       refine ih r _ p hp x v ?_
-      rw [lookup_append, ite_eq_right]; · exact h
+      rw [Oracle.lookup_append, ite_eq_right]; · exact h
       rintro rfl; rw [hL] at h; cases h
 
 theorem toOuterMeasure_le_of_support {β : Type} (p : PMF β) {s t : Set β}
@@ -244,7 +238,7 @@ theorem presample_hit : ∀ (ds : List σ.Domain) (L : QueryLog σ) (b : σ.Doma
             · refine le_of_eq ((PMF.toOuterMeasure_apply_eq_zero_iff _ _).mpr ?_)
               rw [Set.disjoint_left]
               intro T hT hT'
-              rw [Set.mem_ofPred_eq, presample_lookup_not_mem _ _ _ hT b hnd'.1, lookup_append,
+              rw [Set.mem_ofPred_eq, presample_lookup_not_mem _ _ _ hT b hnd'.1, Oracle.lookup_append,
                 ite_eq_left rfl] at hT'
               exact hv (Option.some.inj hT')
         _ = (Fintype.card σ.Range : ℝ≥0∞)⁻¹ := by
@@ -282,7 +276,7 @@ theorem presample_eq_le : ∀ (ds : List σ.Domain) (L : QueryLog σ) (a b : σ.
             refine le_trans (toOuterMeasure_le_of_support _ (t := {T | T.lookup b = some h})
               fun T hT hT' => ?_) (presample_hit _ _ b h hnd'.2 hb2)
             simp only [Set.mem_ofPred_eq] at hT' ⊢
-            rw [← hT', presample_lookup_not_mem _ _ _ hT a hnd'.1, lookup_append, ite_eq_left rfl]
+            rw [← hT', presample_lookup_not_mem _ _ _ hT a hnd'.1, Oracle.lookup_append, ite_eq_left rfl]
         _ = _ := by rw [ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
     by_cases ea : a = d
     · exact key a b ea (by simpa [ea ▸ hab |>.symm] using hb)
@@ -537,7 +531,7 @@ theorem presample_perm {ds₁ ds₂ : List σ.Domain} (hp : ds₁.Perm ds₂) :
     congr 1; funext h; congr 1; funext h'
     apply presample_bind_congr _ _ hF
     funext z
-    simp only [lookup_append]
+    simp only [Oracle.lookup_append]
     by_cases h1 : y = z <;> by_cases h2 : x = z <;> simp_all
   | trans _ _ ih₁ ih₂ => intro L F hF; exact (ih₁ L hF).trans (ih₂ L hF)
 
@@ -999,7 +993,7 @@ theorem simulateQ_call_call (P : σ.Domain) (f : σ.Range → σ.Range → Bool)
   simp only [PMF.map_bind]
   rw [PMF.map]
   congr 1; funext h
-  rw [AdaptiveComp.run, lookup_append, ite_eq_left rfl]
+  rw [AdaptiveComp.run, Oracle.lookup_append, ite_eq_left rfl]
   simp [AdaptiveComp.run_ret, PMF.pure_map]
 
 namespace Counter

@@ -29,11 +29,11 @@ variable {σ : OracleSpec} {α β : Type}
 section Basic
 
 /-- Lookup in a log extended by one entry at the head. -/
-theorem lookup_append (L : QueryLog σ) (d x : σ.Domain) (r : σ.Range) :
-    (L.append d r).lookup x = if x = d then some r else L.lookup x := by
-  by_cases h : x = d
+theorem lookup_append (L : QueryLog σ) (d : σ.Domain) (r : σ.Range) (x : σ.Domain) :
+    (L.append d r).lookup x = if d = x then some r else L.lookup x := by
+  by_cases h : d = x
   · subst h; simp [QueryLog.lookup, QueryLog.append]
-  · simp [QueryLog.lookup, QueryLog.append, Ne.symm h, h]
+  · simp [QueryLog.lookup, QueryLog.append, h]
 
 /-- Run unfolding at a cached query. -/
 theorem run_call_of_some {d : σ.Domain} {k : σ.Range → AdaptiveComp σ α} {L : QueryLog σ}
