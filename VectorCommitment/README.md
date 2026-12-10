@@ -25,7 +25,7 @@ import VectorCommitment
 | Directory | Content |
 |---|---|
 | [`Src/`](Src/) | The `VectorCommitment` and `HidingVectorCommitment` classes, and the Merkle tree: shapes (perfect binary, k-ary, arbitrary length), capped trees, separated forests. Everything here is computable |
-| [`Src/Security/`](Src/Security/) | Abstract security classes (`HasPositionBinding`, `HasHiding`, `HasStraightlineExtractor`, `HasEquivocation`) that higher-level theorems, such as Kilian's, bind on |
+| [`Src/Security/`](Src/Security/) | The abstract security class `HasPositionBinding`, which Kilian's theorem binds on |
 | [`Contract.lean`](Contract.lean), [`Contract/`](Contract/) | `VCContract`: the contract, `NonHiding` (completeness, position binding, extractability) and `Hiding` (adds hiding and equivocation). See [`CONTRACT.md`](CONTRACT.md) |
 | [`Instances/`](Instances/), [`Profiles/`](Profiles/) | The Merkle commitment draft's based construction and the separated forest as contract instances; alternative binding and privacy games and resource profiles |
 | [`Properties/`](Properties/) | Theorems about the Merkle tree, and the random-oracle model |
@@ -47,8 +47,8 @@ What is proved and builds:
 
 What is not proved:
 
-- **Random-oracle security of the generic Merkle tree.** No random-oracle instance of the
-  `Src/Security` classes is provided for it (the former placeholder instances, whose fields
+- **Random-oracle security of the generic Merkle tree.** No random-oracle instance of
+  `HasPositionBinding` is provided for it (the former placeholder instances, whose fields
   were `sorry`, were removed), and it is not yet proved to meet `VCContract.PositionBinding`.
 - **Distributional hiding.** `mt_privacy` is a `True` placeholder.
 
