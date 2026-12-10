@@ -23,10 +23,10 @@ and (b) the PCP verifier accepts the opened values on randomness `ρ`.
 This file declares the protocol's data types — the transcript shape,
 the honest prover, and the verifier. The soundness theorem (Theorem 5.1
 of [eprint 2024/1434](https://eprint.iacr.org/2024/1434)) is stated in
-[`Kilian/Properties/Theorem51.lean`](../Properties/Theorem51.lean); it
-binds abstractly on `[PCPSystem P]` together with `[HasPositionBinding
-V]` from `VectorCommitment/Src/Security/`, so the theorem statement is
-model-neutral and the bound is `ε_PCP(n) + bindingError κ q + ε`.
+[`Kilian/Properties/Theorem51.lean`](../Properties/Theorem51.lean); its
+bound is `ε_PCP(n) + εVC + ε`, where `εVC` is a hypothesis of the
+theorem (`h_case1`) bounding the probability of a position-binding
+failure in the experiment.
 
 ## Notes on `Alphabet` matching
 

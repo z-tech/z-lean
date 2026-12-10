@@ -1,10 +1,11 @@
 # VectorCommitment
 
-Vector commitments in Lean: an interface with commit, open and check, a runnable Merkle tree, and
-a contract that states completeness, position binding and hiding against a random oracle. It
-follows Chiesa–Yogev, *Building Cryptographic Proofs from Hash Functions*
-([snargsbook.org](https://snargsbook.org)), §11, §12 and §20, and mirrors the Rust crates
-[`ark-vc` and `ark-mt`](https://github.com/arkworks-rs/ark-vc).
+Vector commitments in Lean: an interface with commit, open and check, Merkle tree instances, and
+a contract that states completeness, position binding, extractability, hiding and equivocation
+against a random oracle. It follows Chiesa–Yogev, *Building Cryptographic Proofs from Hash
+Functions* ([snargsbook.org](https://snargsbook.org)), §11, §12 and §20. The interface mirrors the
+Rust trait crate [`ark-vc`](https://github.com/arkworks-rs/ark-vc); the main instance is the Rust
+Merkle commitment library ark-mc ([ARK_MC.md](ARK_MC.md)).
 
 ```lean
 import VectorCommitment
@@ -14,47 +15,41 @@ import VectorCommitment
 
 | Document | Read it for |
 |---|---|
-| [`USAGE.md`](USAGE.md) | A worked commit, open and check with a toy hasher |
-| [`CONTRACT.md`](CONTRACT.md) | What a proof system can ask of a vector commitment (`VCContract`), and how it compares with the commit.golf games |
-| [`DESIGN.md`](DESIGN.md) | The architecture and its mapping to the book and the Rust crates |
+| [`USAGE.md`](USAGE.md) | Committing and opening rows with the separated forest |
+| [`CONTRACT.md`](CONTRACT.md) | What a proof system can ask of a vector commitment (`VCContract`) |
+| [`DESIGN.md`](DESIGN.md) | The `VectorCommitment` interface and its mapping to the book and `ark-vc` |
 | [`HIDING.md`](HIDING.md) | Why hiding is a separate typeclass |
-| [`ROADMAP.md`](ROADMAP.md) | Milestone history |
+| [`ARK_MC.md`](ARK_MC.md) | The ark-mc construction and its proof that it implements the contract |
 
 ## Layout
 
 | Directory | Content |
 |---|---|
-| [`Src/`](Src/) | The `VectorCommitment` and `HidingVectorCommitment` classes, and the Merkle tree: shapes (perfect binary, k-ary, arbitrary length), capped trees, separated forests. Everything here is computable |
-| [`Src/Security/`](Src/Security/) | Abstract security classes (`HasPositionBinding`, `HasHiding`, `HasStraightlineExtractor`, `HasEquivocation`) that higher-level theorems, such as Kilian's, bind on |
-| [`Contract.lean`](Contract.lean), [`Contract/`](Contract/) | `VCContract`: `Complete`, `PositionBinding` with an oracle-query budget, `SelectiveOpeningPrivacy`, and `Fulfils` / `HidingFulfils` |
-| [`Instances/`](Instances/), [`Profiles/`](Profiles/) | The Merkle commitment draft's based construction and the separated forest as contract instances; alternative binding and privacy games and resource profiles |
-| [`Properties/`](Properties/) | Theorems about the Merkle tree, and the random-oracle model |
-| [`Examples/`](Examples/), [`Tests/`](Tests/) | Small instances, and `native_decide` round-trip tests with golden values |
+| [`Contract.lean`](Contract.lean), [`Contract/`](Contract/) | `VCContract`: the contract, `NonHiding` (completeness, position binding, extractability) and `Hiding` (adds hiding and equivocation). What a client reads. See [`CONTRACT.md`](CONTRACT.md) |
+| [`Oracle/`](Oracle/) | The lazy random oracle: identical until bad, guessing, eager sampling, answering from a log, the adaptive collision bound, and the binding and extraction games from log events; `RandomOracle.lean`, the random-oracle model that Kilian imports |
+| [`Instances/ArkMc/`](Instances/ArkMc/) | ark-mc: the construction (`Spec/`), its deterministic properties (`Deterministic/`), random-oracle binding and extraction (`Rom/`), hiding and equivocation (`Hiding/`), the necessity results (`Counterexamples/`), and `Implements.lean`, the proof that it implements the contract. See [`ARK_MC.md`](ARK_MC.md) |
+| [`Instances/SeparatedForest/`](Instances/SeparatedForest/) | The separated forest: its construction, its path lemma, the contract instance and its byte sizes |
+| [`Src/`](Src/) | The `VectorCommitment` and `HidingVectorCommitment` classes |
+| [`Tests/`](Tests/) | `native_decide` tests of the separated forest, including a BLAKE3 fixture. A separate Lake library, `VectorCommitmentTests`, not imported by `VectorCommitment` |
 
 ## Status
 
 What is proved and builds:
 
-- **Merkle completeness.** `mt_completeness`: honest openings verify for every message and
-  position set.
-- **Binding and hiding with idealised hashes.** `mt_binding` and `mt_other_binding` assume
-  injective leaf and node hashes. `mt_root_hiding` is a structural statement about the root.
+- **ark-mc implements the contract.** `ArkMc.arkMc_implements_non_hiding` (unsalted trees,
+  `NonHiding`) and `ArkMc.arkMc_implements_hiding` (salted trees, `Hiding`). Their
+  assumptions and bounds are in [`CONTRACT.md`](CONTRACT.md) and [`ARK_MC.md`](ARK_MC.md).
+  Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 - **Random-oracle collision bound.** `coupling_trace_le_collisionBound` bounds collisions among
   the distinct oracle inputs of an adaptive computation.
-- **Contract instances.** The draft's based construction is complete whenever its direct
-  instance is (`complete_of_direct`). `Examples/DraftDirect` is complete, and
-  `Examples/DraftDirectBinding` is a one-byte example with zero binding error.
+- **Separated forest paths.** `collision_of_conflicting_paths`: two recorded paths opening
+  different rows at the same position under one root contain a collision.
 
 What is not proved:
 
-- **Random-oracle security of the generic Merkle tree.** No random-oracle instance of the
-  `Src/Security` classes is provided for it (the former placeholder instances, whose fields
-  were `sorry`, were removed), and it is not yet proved to meet `VCContract.PositionBinding`.
-- **Distributional hiding.** `mt_privacy` is a `True` placeholder.
+- **Separated forest.** Completeness is reduced to an explicit statement
+  (`hidingComplete_iff`), not proved. Binding, extraction, hiding and equivocation are open.
 
-`VectorCommitment` contains no `sorry`. `ROADMAP.md` records the milestone history and its
-`sorry` counts are out of date.
+`VectorCommitment` contains no `sorry` and no `native_decide`; the `native_decide` tests are in the separate library `VectorCommitmentTests`.
 
-CI builds the whole library (`lake build VectorCommitment`). It does not yet scan it for `sorry`.
-`mt_binding`, `check_iff` and `mt_multi_extractability` depend only on
-Lean's standard axioms.
+CI builds the library, its tests and Kilian (`lake build VectorCommitment VectorCommitmentTests Kilian`) and fails on `sorry`, `axiom` or `native_decide` in `Contract.lean`, `Contract/`, `Oracle/` or `Instances/`.

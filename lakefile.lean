@@ -48,6 +48,12 @@ lean_lib «Hasher» where
 
 lean_lib «VectorCommitment» where
 
+-- `native_decide` tests of the separated forest (`VectorCommitment/Tests/`). Built
+-- in CI, not pulled in by `import VectorCommitment`, so the library itself has
+-- no `native_decide`.
+lean_lib «VectorCommitmentTests» where
+  roots := #[`VectorCommitment.Tests]
+
 lean_lib «PCP» where
 
 lean_lib «Kilian» where

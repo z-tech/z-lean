@@ -67,9 +67,9 @@ import SumcheckProtocol
 
 ## Verification
 
-CI builds every library and every `IOPKnowledge` module. It rejects any `sorry` or user-declared `axiom` in every library except `VectorCommitment`. Every theorem in those libraries is fully machine-checked.
+CI builds the default targets (`SumcheckProtocol`, `LinearCodes` with its research and example libraries, `Upstream`), the `IOPKnowledge` stage layer and its examples, and `VectorCommitment`, its tests and `Kilian`; other libraries are built only as far as these import them. It rejects any `sorry` or user-declared `axiom` in `LinearCodes`, `Upstream`, `SumcheckProtocol`, `InteractiveProtocol` and `IOPKnowledge`.
 
-`VectorCommitment` is built but not scanned. Merkle completeness and binding under injective hashes are proved, while the random-oracle probability bounds are stated but not yet proved; see [`VectorCommitment/README.md`](VectorCommitment/README.md#status).
+In `VectorCommitment`, CI rejects `sorry`, `axiom` and `native_decide` in the contract (`Contract.lean`, `Contract/`), the oracle library (`Oracle/`) and the instances (`Instances/`). `ArkMc.arkMc_implements_non_hiding` and `ArkMc.arkMc_implements_hiding` prove that ark-mc's Merkle trees, unsalted and salted, implement the vector-commitment contract, using only the standard axioms. See [`VectorCommitment/README.md`](VectorCommitment/README.md#status).
 
 ## Contributing
 

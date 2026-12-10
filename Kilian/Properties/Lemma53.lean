@@ -2,7 +2,6 @@
 Copyright (c) 2026 LeanStuff contributors. All rights reserved.
 -/
 import Kilian.Properties.Reductor
-import VectorCommitment.Src.Security.PositionBinding
 import Mathlib.Data.List.GetD
 
 /-!
@@ -24,8 +23,8 @@ import Mathlib.Data.List.GetD
 
 This is the engine of Theorem 5.1. The two cases in the proof are:
 
-1. **Disagreeing answers** at a position `q ∈ Q ∩ Q̃` — bounded by the
-   VC's position-binding error `ε_VC` via `[HasPositionBinding V]`.
+1. **Disagreeing answers** at a position `q ∈ Q ∩ Q̃` — bounded by
+   `εVC`, which `lemma53` takes as the hypothesis `h_case1`.
 
 2. **Missing positions** `q ∈ Q \ Q̃` (the verifier queries a position
    the reductor never saw) — bounded by `ℓ/N = ε` via a union bound
@@ -49,12 +48,10 @@ collapses to: for some `q ∈ Q`, the value `ans` reports differs from
 
 open MeasureTheory
 
--- The `[HasSoundness P]` and `[HasPositionBinding V]` instances in
--- the section variables below are not all needed by every theorem in
--- this file (the case lemmas don't touch the other typeclass), but
--- carrying them in the section keeps signatures aligned with `lemma53`
--- and `kilian_soundness`. Disable the unused-section-vars linter to
--- silence the cosmetic warnings.
+-- The `[HasSoundness P]` instance in the section variables below is not
+-- needed by every theorem in this file, but carrying it in the section
+-- keeps signatures aligned with `kilian_soundness`. Disable the
+-- unused-section-vars linter to silence the cosmetic warnings.
 set_option linter.unusedSectionVars false
 
 namespace Kilian
@@ -62,28 +59,7 @@ namespace Kilian
 namespace Lemma53
 
 variable {P V : Type} [PCPSystem P] [Inhabited (PCPSystem.Alphabet P)]
-  [HasSoundness P] [VectorCommitment V] [HasPositionBinding V]
-  [KilianCompatible P V] {spec : OracleSpec}
-
-/-- A general fact: for any type equality `h : α = β`, `h ▸ a = h ▸ b`
-    iff `a = b`. (The `▸` cast is injective.) -/
-private lemma cast_eq_iff.{u} {α β : Type u} (h : α = β) (a b : α) :
-    (h ▸ a : β) = h ▸ b ↔ a = b := by
-  subst h; rfl
-
-/-- The corresponding ≠ version. -/
-private lemma cast_ne_iff.{u} {α β : Type u} (h : α = β) (a b : α) :
-    (h ▸ a : β) ≠ h ▸ b ↔ a ≠ b := by
-  rw [ne_eq, ne_eq, cast_eq_iff]
-
-/-- Indexing a list cast through a type-level equality commutes with
-    casting through that equality:
-    `(h ▸ xs)[i]?.getD d = h ▸ (xs[i]?.getD d')`
-    when `d` is pre-cast from `d'`. -/
-private lemma cast_list_getElem?_getD.{u}
-    {α β : Type u} (h : α = β) (xs : List α) (i : ℕ) (d : α) :
-    ((h ▸ xs : List β)[i]?).getD (h ▸ d) = (h ▸ ((xs[i]?).getD d) : β) := by
-  subst h; rfl
+  [HasSoundness P] [VectorCommitment V] [KilianCompatible P V] {spec : OracleSpec}
 
 /-- A single outcome of the Lemma-5.3 experiment, packaging the pieces
     we want to predicate on:
@@ -246,130 +222,6 @@ noncomputable def argumentError
     {e | HasSoundness.statementSize (P := P) e.statement ≤ n ∧
          ¬ PCPSystem.language P e.statement ∧
          Kilian.verifyTranscript e.statement vk e.transcript = true}
-
-/-- **Case 1 bound.** Probability of `disagreeingAnswers` is bounded by
-    the VC's position-binding error `ε_VC(κ, q)`.
-
-    Proof. The `disagreeingAnswers` event carries both
-    `verifyTranscript = true` (so the adversary's VC opening at every
-    queried position checks under `vk`) and a witness position
-    `q ∈ Q ∩ Q̃` where the adversary's value differs from the
-    reductor's candidate `Π̃[q]`. Since `q ∈ Q̃`, the reductor has
-    also obtained a validated VC opening at `q` reading the same
-    `Π̃[q]`. These two openings of the same `(cm, q)` with disagreeing
-    values are a position-binding break.
-
-    We package the experiment as a joint distribution over outcomes
-    that produce `(vk, cm, q, val_adv, val_wit, proof_adv)` and apply
-    `HasPositionBinding.bindingError_lifts`. The set inclusion
-    `disagreeingAnswers ⊆ {ω | check_passes ∧ val_adv ≠ val_wit}` is
-    discharged by selecting the first witnessing index in the
-    `disagreeingAnswers` existential, extracting the VC sub-check of
-    `verifyTranscript`, and reading off the value disagreement. -/
-theorem bound_case1
-    (A : Adversary P V spec)
-    (pp : VectorCommitment.UniversalParams V)
-    (vk : VectorCommitment.VerifierKey V)
-    (ℓ : ℕ)
-    (rhosDist : PMF (List (PCPSystem.Randomness P)))
-    (κ q : ℕ) :
-    (experiment A pp vk ℓ rhosDist).toOuterMeasure
-        {e | disagreeingAnswers (P := P) (V := V) vk e}
-      ≤ HasPositionBinding.bindingError (V := V) κ q := by
-  classical
-  -- `Inhabited` instance on `Alphabet V` via `letI` (let-instance), so the
-  -- value is preserved for definitional unfolding: `default : Alphabet V`
-  -- reduces to `alphabet_eq ▸ (default : Alphabet P)`.
-  letI hInhV : Inhabited (VectorCommitment.Alphabet V) :=
-    ⟨KilianCompatible.alphabet_eq (P := P) (V := V) ▸
-      (default : PCPSystem.Alphabet P)⟩
-  -- The verifier's query list at each outcome.
-  let Qof : Experiment P V → List ℕ := fun e =>
-    PCPSystem.verifierQueries (P := P) e.statement e.transcript.randomness
-  -- Witnessing in-list index when disagreement holds (junk fallback else).
-  let idxOf : Experiment P V → ℕ := fun e =>
-    if h : disagreeingAnswers (P := P) (V := V) vk e then
-      ((Classical.choose h.2) : Fin (Qof e).length).val
-    else 0
-  -- Extractors threaded into `bindingError_lifts`.
-  let mkVk : Experiment P V → VectorCommitment.VerifierKey V := fun _ => vk
-  let mkCm : Experiment P V → VectorCommitment.Commitment V :=
-    fun e => e.transcript.commitment
-  let mkIdxs : Experiment P V → List (VectorCommitment.Index V) := fun e =>
-    KilianCompatible.castIndex (P := P) (V := V) (Qof e)
-  let mkVals : Experiment P V → List (VectorCommitment.Alphabet V) := fun e =>
-    KilianCompatible.castAlphabet (P := P) (V := V) e.transcript.values
-  let mkPrf : Experiment P V → VectorCommitment.Proof V := fun e =>
-    e.transcript.proof
-  let mkLocalIdx : Experiment P V → ℕ := idxOf
-  let mkValWit : Experiment P V → VectorCommitment.Alphabet V := fun e =>
-    KilianCompatible.alphabet_eq (P := P) (V := V) ▸
-      ((e.pi_tilde[(Qof e).getD (idxOf e) 0]?).getD default)
-  -- Inclusion: `disagreeingAnswers vk` is contained in the joint
-  -- "VC.check passes ∧ in-list value disagrees" event over `experiment`.
-  have hsub :
-      {e : Experiment P V | disagreeingAnswers (P := P) (V := V) vk e}
-        ⊆ {e : Experiment P V |
-              VectorCommitment.check (mkVk e) (mkCm e)
-                (mkIdxs e) (mkVals e) (mkPrf e) = true ∧
-              ((mkVals e)[mkLocalIdx e]?).getD default ≠ mkValWit e} := by
-    intro e he
-    have he' : disagreeingAnswers (P := P) (V := V) vk e := he
-    have h_vt : Kilian.verifyTranscript e.statement vk e.transcript = true :=
-      he.1
-    have h_ex := he.2
-    have hi_eq : idxOf e = (Classical.choose h_ex).val := by
-      show (if h : disagreeingAnswers (P := P) (V := V) vk e then
-              ((Classical.choose h.2) : Fin (Qof e).length).val
-            else 0) = (Classical.choose h_ex).val
-      rw [dif_pos he']
-    have hwit := Classical.choose_spec h_ex
-    refine ⟨?_, ?_⟩
-    · -- VC check from `verifyTranscript`.
-      have h1 := h_vt
-      simp only [Kilian.verifyTranscript, Bool.and_eq_true] at h1
-      exact h1.1
-    · -- Value disagreement at the local index, after cast-stripping.
-      have hne_pcp := hwit.2
-      -- Align `(Qof e).getD …` with `(Qof e).get chooser`.
-      have h_idx_eq :
-          (Qof e).getD (idxOf e) 0 =
-          (Qof e).get (Classical.choose h_ex) := by
-        rw [List.get_eq_getElem, hi_eq,
-            List.getD_eq_getElem _ _ (Classical.choose h_ex).isLt]
-      -- Unfold the let-bindings via show.
-      show ((KilianCompatible.castAlphabet (P := P) (V := V)
-              e.transcript.values)[idxOf e]?).getD default ≠
-           (KilianCompatible.alphabet_eq (P := P) (V := V) ▸
-              ((e.pi_tilde[(Qof e).getD (idxOf e) 0]?).getD default))
-      rw [h_idx_eq, hi_eq]
-      -- Unfold `castAlphabet` to expose the underlying `▸` cast.
-      unfold KilianCompatible.castAlphabet
-      -- Bridge `default : Alphabet V` (instance-resolved) to
-      -- `alphabet_eq ▸ (default : Alphabet P)` via the local `hInhV`
-      -- instance, which makes them definitionally equal.
-      have hdv : (default : VectorCommitment.Alphabet V) =
-          KilianCompatible.alphabet_eq (P := P) (V := V) ▸
-            (default : PCPSystem.Alphabet P) := by
-        change hInhV.default = _; rfl
-      rw [hdv]
-      rw [cast_list_getElem?_getD (KilianCompatible.alphabet_eq (P := P) (V := V))
-            e.transcript.values (Classical.choose h_ex).val default,
-          cast_ne_iff]
-      exact hne_pcp
-  -- Apply outer-measure monotonicity, then the lifted binding bound.
-  calc (experiment A pp vk ℓ rhosDist).toOuterMeasure
-            {e | disagreeingAnswers (P := P) (V := V) vk e}
-      ≤ (experiment A pp vk ℓ rhosDist).toOuterMeasure
-            {e | VectorCommitment.check (mkVk e) (mkCm e)
-                  (mkIdxs e) (mkVals e) (mkPrf e) = true ∧
-                 ((mkVals e)[mkLocalIdx e]?).getD default ≠ mkValWit e} :=
-        measure_mono hsub
-    _ ≤ HasPositionBinding.bindingError (V := V) κ q :=
-        HasPositionBinding.bindingError_lifts
-          (κ := κ) (q := q)
-          (experiment A pp vk ℓ rhosDist)
-          mkVk mkCm mkIdxs mkVals mkPrf mkLocalIdx mkValWit
 
 /-- **Case 2 bound.** Probability of `missingPosition` is bounded by
     `ℓ / N`, where `N` is the number of rewinding samples used by the
@@ -539,22 +391,28 @@ theorem isBad_subset_cases
 /-- **Lemma 5.3 of [eprint 2024/1434].**
 
     For every adversary `A`, every aux/randomness distributions, every
-    proof length `ℓ`, VC security parameter `κ`, query budget `q`, and
-    slack `ε = ℓ/N`:
+    proof length `ℓ` and slack `ε = ℓ/N`:
 
-      Pr[bad event] ≤ ε_VC(κ, q) + ε.
+      Pr[bad event] ≤ εVC + ε.
+
+    The binding side is a hypothesis: `h_case1` states that the
+    probability of `disagreeingAnswers` is at most `εVC`. No commitment
+    scheme in this repository proves it.
 
     Proof: `isBad` is contained in `disagreeingAnswers ∪ missingPosition`
     (`isBad_subset_cases`), so the probability is bounded by the sum of
     each case's probability (monotone + subadditive `toOuterMeasure`),
-    then bound each case by `bound_case1` and `bound_case2`. -/
+    then bound the first case by `h_case1` and the second by
+    `bound_case2`. -/
 theorem lemma53
     (A : Adversary P V spec)
     (pp : VectorCommitment.UniversalParams V)
     (vk : VectorCommitment.VerifierKey V)
     (ℓ N : ℕ)
     (rhosDist : PMF (List (PCPSystem.Randomness P)))
-    (κ q : ℕ) (ε : ENNReal)
+    (ε εVC : ENNReal)
+    (h_case1 : (experiment A pp vk ℓ rhosDist).toOuterMeasure
+        {e | disagreeingAnswers (P := P) (V := V) vk e} ≤ εVC)
     (h_eps : ε = (ℓ : ENNReal) / (N : ENNReal))
     (h_queries_bound : ∀ (x : PCPSystem.Statement P)
         (ρ : PCPSystem.Randomness P),
@@ -566,7 +424,7 @@ theorem lemma53
                q ∉ e.covered}
         ≤ (1 : ENNReal) / N) :
     (experiment A pp vk ℓ rhosDist).toOuterMeasure {e | isBad vk e}
-      ≤ HasPositionBinding.bindingError (V := V) κ q + ε := by
+      ≤ εVC + ε := by
   -- Step 1: monotonicity — the bad event is contained in the case union.
   have hsub :
       {e : Experiment P V | isBad vk e} ⊆
@@ -587,9 +445,9 @@ theorem lemma53
         + (experiment A pp vk ℓ rhosDist).toOuterMeasure
             {e | missingPosition (P := P) e} :=
         measure_union_le _ _
-    _ ≤ HasPositionBinding.bindingError (V := V) κ q + ε := by
+    _ ≤ εVC + ε := by
         exact add_le_add
-          (bound_case1 A pp vk ℓ rhosDist κ q)
+          h_case1
           (bound_case2 A pp vk ℓ N rhosDist ε h_eps
             h_queries_bound h_per_pos)
 

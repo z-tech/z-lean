@@ -1,10 +1,6 @@
 import VectorCommitment.Src
-import VectorCommitment.Properties
-import VectorCommitment.Tests
+import VectorCommitment.Oracle
 import VectorCommitment.Contract
-import VectorCommitment.Instances.DraftBasedContract
-import VectorCommitment.Instances.SeparatedForestContract
-import VectorCommitment.Profiles.AdversaryQueries
-import VectorCommitment.Profiles.TwoStagePrivacy
-import VectorCommitment.Profiles.Resources
-import VectorCommitment.Instances.SeparatedForestSizes
+import VectorCommitment.Contract.Lemmas
+import VectorCommitment.Instances.SeparatedForest
+import VectorCommitment.Instances.ArkMc

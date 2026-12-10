@@ -1,4 +1,4 @@
-import VectorCommitment.Src.Merkle.SeparatedForest
+import VectorCommitment.Instances.SeparatedForest.Forest
 
 namespace SeparatedForest.Tests
 

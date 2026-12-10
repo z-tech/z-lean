@@ -4,7 +4,7 @@ Copyright (c) 2026 LeanStuff contributors. All rights reserved.
 import Kilian.Src.Construction
 import Kilian.Src.Honest
 import PCP.Src.Security.Soundness
-import VectorCommitment.Properties.Probability.RandomOracle
+import VectorCommitment.Oracle.RandomOracle
 
 /-!
 # Kilian argument adversary — two-phase OracleComp
@@ -26,8 +26,8 @@ needs to exploit:
 
 Both phases live in the `OracleComp` monad, so the adversary has random-
 oracle access throughout. The `spec : OracleSpec` parameter lets the
-adversary speak whatever oracle the chosen security model fixes; for
-ROM-Merkle, this is `ROHasher.MerkleROSpec κ`.
+adversary speak whatever oracle the chosen security model fixes; ark-mc's
+random-oracle proofs use `byteOracle κ` (`VectorCommitment/Oracle/AdaptiveCollision.lean`).
 
 The auxiliary types `AuxInput` / `AuxState` are part of the structure so
 each adversary can carry whatever bookkeeping it needs across phases
@@ -46,7 +46,8 @@ namespace Kilian
 /-- Two-phase Kilian adversary against the compiled 3-message argument.
 
     `spec` fixes the random-oracle spec (digest length, query domain).
-    Concrete instantiations: ROM-Merkle uses `ROHasher.MerkleROSpec κ`. -/
+    ark-mc's random-oracle proofs use `byteOracle κ`
+    (`VectorCommitment/Oracle/AdaptiveCollision.lean`). -/
 structure Adversary (P V : Type) [PCPSystem P] [VectorCommitment V]
     [KilianCompatible P V] (spec : OracleSpec) where
   /-- Auxiliary input type. The paper's `η`; lets the adversary depend
