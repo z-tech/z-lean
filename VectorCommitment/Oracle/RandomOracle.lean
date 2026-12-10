@@ -21,7 +21,7 @@ This file provides two layers:
 
 API names mirror [VCVio](https://github.com/Verified-zkEVM/VCV-io) so that
 when VCVio updates to Lean 4.28+ the dependency swap becomes a mechanical
-rename (`import VectorCommitment.Properties.Probability.RandomOracle` →
+rename (`import VectorCommitment.Oracle.RandomOracle` →
 `import VCVio.OracleComp.QueryTracking.CachingOracle`).
 -/
 
