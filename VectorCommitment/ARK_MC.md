@@ -125,7 +125,7 @@ and `Quot.sound`. `lake build VectorCommitment` passes.
 | Consistency with the extracted tree (claim, l. 949) | `Extract.lean`: `extract_consistent` (claimed values = extracted values), `extract_opening` (accepted proof = opening of the extracted trapdoor) | random oracle | Proved (2) |
 | Multi-extractability (l. 981, l. 997) | `Security.lean`: `multi_extractable_rom`; `Extract.lean`: `multi_extractable_rom_canonical` | random oracle | Proved |
 | Cap hiding (l. 1026), cap + opening hiding (l. 1068) | `Privacy.lean`: `privacy_rom'` (contract `SelectiveOpeningPrivacy`, error n·q/2^s + V·q/2^κ; the empty batch is the cap-only case) | random oracle | Proved, with two added hypotheses, each shown necessary (3) |
-| Equivocation (l. 1137) | `Equivocation.lean`: `Equiv.equivocation_rom_false`; `ProgEquivocation`, `equivocation_prom_tight` (book's error), `Equiv.progEquivocation_tight` (error n·q/2^s) | programmable random oracle | Proved, with the book's error; false if the simulator cannot program the oracle (proved) (4) |
+| Equivocation (l. 1137) | `EquivocationCounter.lean`: `Equiv.equivocation_rom_false`; `Equivocation.lean`: `ProgEquivocation`, `equivocation_prom_tight` (book's error), `Equiv.progEquivocation_tight` (error n·q/2^s) | programmable random oracle | Proved, with the book's error; false if the simulator cannot program the oracle (proved) (4) |
 
 Notes on statements that differ from a first reading of the book:
 

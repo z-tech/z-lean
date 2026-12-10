@@ -14,6 +14,8 @@ import VectorCommitment.Instances.ArkMc.PrivacyTrees
 import VectorCommitment.Instances.ArkMc.PrivacyForest
 import VectorCommitment.Instances.ArkMc.PrivacyInstance
 import VectorCommitment.Instances.ArkMc.Privacy
+import VectorCommitment.Instances.ArkMc.EquivocationTree
+import VectorCommitment.Instances.ArkMc.EquivocationCounter
 import VectorCommitment.Instances.ArkMc.Equivocation
 import VectorCommitment.Instances.ArkMc.CoinsCounter
 import VectorCommitment.Instances.ArkMc.FitCounter
