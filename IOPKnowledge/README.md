@@ -56,6 +56,8 @@ caller supplies the bound for each round; the theorem does the bookkeeping acros
 |---|---|
 | [`RoundReduction`](RoundReduction.lean), [`RoundAgreement`](RoundAgreement.lean) | `round_reduction_prob`: if the incoming claim is false, the outgoing claim is true with probability at most `d / \|F\|`. Any field, challenge drawn from the whole field |
 | [`PartialReduction`](PartialReduction.lean) | The first `k` rounds of an `n`-round reduction on their own: `honest_preservation`, and `adaptive_soundness` (error `k·d / \|F\|` against adaptive provers) |
+| [`StepRule`](StepRule.lean) | `Separates next valid e`: two distinct valid objects give the same outgoing claim on at most `e` challenges. `step_prob`: under that, a false incoming claim gives a true outgoing claim with probability at most `e / \|Chal\|`, for any object, challenge and claim types. The count `e` is unchanged by an injective re-encoding of the message (`comap`), a term that depends only on the challenge (`add_challenge_term`), or a mask fixed before the challenge (`sub_mask`). Instances: polynomials of degree `≤ d` at a field point (`poly_separates`, `e = d`); a round that sums over any finite domain (`domain_sum_step_prob`), with the Boolean round re-derived as `round_reduction_prob_of_step`; codewords of a linear code with minimum distance `≥ δ` at a random coordinate (`code_separates`, `e = n − δ`); message symbols sent through a linear encoder (`encoder_separates`, `code_step_prob`) |
+| [`StepSequence`](StepSequence.lean) | `sequence_soundness`: a run of `n` steps, each with its own object type, challenge type, check and rule. If the initial claim is false, every check passes and the final claim is true with probability at most `∑ j, err j / \|Chal j\|`, against adaptive provers. Full run only (no stop after `k < n` steps) |
 | [`RoundDegree`](RoundDegree.lean) | `Deg d f` with closure lemmas, and the hypercube round function with its degree, endpoint and causality laws |
 | [`RoundCodec`](RoundCodec.lean) | Round messages sent without the linear coefficient, recovered from the running claim. Any characteristic |
 | [`Folding`](Folding.lean) | `foldN` / `foldsN`: folds of the form `g c + θ (g (c + half) − g c)`, correct in every characteristic, with `foldsN_rel` and `foldsN_congr` |
@@ -103,8 +105,8 @@ These modules are not imported by `IOPKnowledge.lean`. Import them by name.
 
 No `sorry` and no user-declared `axiom` anywhere in this directory. CI checks this with a text
 scan. The main theorems (`knowledgeSoundWith_of_claimChain`, `round_reduction_prob`,
-`adaptive_soundness`, `compiled_knowledge`) depend only on `propext`, `Classical.choice` and
-`Quot.sound`.
+`adaptive_soundness`, `step_prob`, `sequence_soundness`, `compiled_knowledge`) depend only on
+`propext`, `Classical.choice` and `Quot.sound`.
 
 CI compiles every module in this directory, including those the umbrella does not import, the
 standalone example and the stage-layer examples. To build them locally:
